@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from dbguard.catalog import BUILTIN_TOOLS, load_catalog
-from dbguard.config import ConfigError, load_config, parse_config
+from inguard.catalog import BUILTIN_TOOLS, load_catalog
+from inguard.config import ConfigError, load_config, parse_config
 
 MOSHE_LIKE = {
     "engine": "postgres",
@@ -78,7 +78,7 @@ def test_invalid_custom_tool():
 
 
 def test_load_config_tolerates_bom(tmp_path):
-    file = tmp_path / "dbguard.yml"
+    file = tmp_path / "inguard.yml"
     file.write_bytes(b"\xef\xbb\xbfengine: mysql\nmigrations:\n  - tool: flyway\n")
     cfg = load_config(file)
     assert cfg.engine == "mysql"
@@ -87,7 +87,7 @@ def test_load_config_tolerates_bom(tmp_path):
 
 def test_missing_config_file(tmp_path):
     with pytest.raises(ConfigError, match="nao encontrado"):
-        load_config(tmp_path / "dbguard.yml")
+        load_config(tmp_path / "inguard.yml")
 
 
 def test_lint_options():

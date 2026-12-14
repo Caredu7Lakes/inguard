@@ -19,8 +19,8 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
-from dbguard.effects import WARN, Finding, bare
-from dbguard.runner import Runner
+from inguard.effects import WARN, Finding, bare
+from inguard.runner import Runner
 
 
 class SquawkError(RuntimeError):
@@ -28,7 +28,7 @@ class SquawkError(RuntimeError):
 
 
 def squawk_binary() -> str:
-    """Binario instalado pelo pacote squawk-cli no mesmo ambiente do dbguard."""
+    """Binario instalado pelo pacote squawk-cli no mesmo ambiente do inguard."""
     scripts = Path(sys.executable).parent
     for name in ("squawk", "squawk.exe"):
         candidate = scripts / name
@@ -36,7 +36,7 @@ def squawk_binary() -> str:
             return str(candidate)
     found = shutil.which("squawk")
     if not found:
-        raise SquawkError("squawk nao encontrado; reinstale o dbguard (dependencia squawk-cli)")
+        raise SquawkError("squawk nao encontrado; reinstale o inguard (dependencia squawk-cli)")
     return found
 
 
@@ -96,7 +96,7 @@ def run_squawk(
     content, starts, kept = build_input(statements, meta_tables)
     if not kept:
         return []
-    with tempfile.TemporaryDirectory(prefix="dbguard-squawk-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="inguard-squawk-") as tmp:
         sql_file = Path(tmp) / "migracoes_do_pr.sql"
         sql_file.write_text(content, encoding="utf-8")
         args = [binary or squawk_binary(), "--reporter", "json"]

@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from dbguard.runner import Result, Runner
-from dbguard.squawk import SquawkError, build_input, parse_output, run_squawk, squawk_binary
+from inguard.runner import Result, Runner
+from inguard.squawk import SquawkError, build_input, parse_output, run_squawk, squawk_binary
 
 
 def test_build_input_maps_lines_and_skips_meta_tables():

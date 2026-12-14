@@ -1,131 +1,149 @@
-# dbguard
+# inguard
 
-Pipeline universal de banco de dados para qualquer projeto: aplica as migracoes num
-banco descartavel, roda os testes, mede o efeito real das migracoes do PR (e barra o que
-destroi dados ou quebra a aplicacao), detecta drift de schema em producao e pede uma
-revisao consultiva por IA no pull request.
+English | [Portugues](README.pt-BR.md)
 
-- **Motores:** PostgreSQL, MySQL, SQL Server.
-- **Ferramentas de migracao (catalogo):** `sql-scripts`, `alembic`, `django`, `prisma`,
-  `ef-core`, `flyway`, `liquibase`, `dbmate`, `golang-migrate`, `atlas` (recursos open
-  source) e `dacpac` (sqlpackage). Qualquer outra entra por `custom_tools`, sem codigo.
-- **Unico pre-requisito local:** Docker. Bancos, clientes (`psql`, `mysqldump`, `sqlcmd`)
-  e as ferramentas em container vem das imagens oficiais.
+A database pipeline for any project. It applies your migrations to a throwaway database,
+runs your tests, measures the real effect of a pull request's migrations (and blocks what
+destroys data or breaks the application), detects schema drift in production, and asks an
+AI model for an advisory review on the pull request.
 
-## Comandos
+- **Engines:** PostgreSQL, MySQL, SQL Server.
+- **Migration tools (catalog):** `sql-scripts`, `alembic`, `django`, `prisma`, `ef-core`,
+  `flyway`, `liquibase`, `dbmate`, `golang-migrate`, `atlas` (open-source features) and
+  `dacpac` (sqlpackage). Any other tool plugs in through `custom_tools`, with no code.
+- **Only local prerequisite:** Docker. Databases, clients (`psql`, `mysqldump`, `sqlcmd`)
+  and containerized tools come from the official images.
 
-| Comando | O que faz | Saida |
+## Commands
+
+| Command | What it does | Exit codes |
 |---|---|---|
-| `dbguard tools` | Lista o catalogo (embutidas + customizadas) | 0 |
-| `dbguard migrate` | Aplica os passos do `dbguard.yml` num banco efemero | 0 / 3 |
-| `dbguard migrate --tool flyway --engine postgres --path sql` | Ferramenta avulsa: o dbguard traz o pacote e executa | 0 / 3 |
-| `dbguard migrate --target-env DATABASE_URL` | Aplica num banco real | 0 / 3 |
-| `dbguard verify` | Banco efemero + migracoes + testes | 0 / 1 |
-| `dbguard lint --base origin/main [--json-report lint.json]` | Efeito das migracoes do PR, medido num banco efemero | 0 / 1 / 3 |
-| `dbguard drift` | Producao (`DBGUARD_TARGET_URL`) vs schema das migracoes | 0 / 1 |
-| `dbguard review --base origin/main --lint-report lint.md` | Revisao por IA do diff das migracoes | 0 |
+| `inguard tools` | Lists the catalog (built-in + custom) | 0 |
+| `inguard migrate` | Applies the steps in `inguard.yml` to an ephemeral database | 0 / 3 |
+| `inguard migrate --tool flyway --engine postgres --path sql` | Ad-hoc tool: inguard fetches the package and runs it | 0 / 3 |
+| `inguard migrate --target-env DATABASE_URL` | Applies to a real database | 0 / 3 |
+| `inguard verify` | Ephemeral database + migrations + tests | 0 / 1 |
+| `inguard lint --base origin/main [--json-report lint.json]` | Effect of the PR's migrations, measured on an ephemeral database | 0 / 1 / 3 |
+| `inguard drift` | Production (`INGUARD_TARGET_URL`) vs. the schema the migrations produce | 0 / 1 |
+| `inguard review --base origin/main --lint-report lint.md` | AI review of the migration diff | 0 |
 
-Codigos de saida: `0` ok, `1` achado (lint, drift, teste), `2` erro de configuracao,
-`3` falha de execucao (Docker, rede, ferramenta).
+Exit codes: `0` ok, `1` finding (lint, drift, test), `2` configuration error,
+`3` execution failure (Docker, network, tool).
 
-## Arquitetura
+CLI messages and report text are currently in Portuguese.
+
+## Architecture
 
 ```
-dbguard.yml -> config -> catalogo declarativo (ToolSpec) -> tools.apply_step
+inguard.yml -> config -> declarative catalog (ToolSpec) -> tools.apply_step
                                    |                             |
                                    |            +----------------+--------------+
                                    v            v                v              v
-                           custom_tools     runtime docker   runtime host   builtin
-                                            (imagem oficial) (binario +     (cliente do
-                                                              instalador)    motor)
-EphemeralDatabase -> Target (visao host + visao container na rede dbguard-net)
-drift: dump_schema -> normalize -> unified diff                review: endpoint OpenAI-compativel
+                           custom_tools     docker runtime    host runtime   builtin
+                                            (official image)  (binary +      (engine
+                                                               installer)     client)
+EphemeralDatabase -> Target (host view + container view on the inguard-net network)
+drift: dump_schema -> normalize -> unified diff         review: OpenAI-compatible endpoint
 
-lint (por efeito):
-  git worktree da base -> fase A (migracoes da base) -> snapshot do catalogo (JSON)
-  fase B (migracoes do PR) -> snapshot -> diff estrutural (ids estaveis: oid/attnum, object_id/column_id)
-  log do banco (csvlog | general_log | Extended Events) -> comandos novos de B -> AST sqlglot
-  Postgres: comandos novos -> Squawk (regras de lock, consultivo)
+lint (effect-based):
+  git worktree of the base -> phase A (base migrations) -> catalog snapshot (JSON)
+  phase B (PR migrations) -> snapshot -> structural diff (stable ids: oid/attnum, object_id/column_id)
+  database log (csvlog | general_log | Extended Events) -> new statements from B -> sqlglot AST
+  Postgres: new statements -> Squawk (lock rules, advisory)
 ```
 
-Decisoes tecnicas:
+Technical decisions:
 
-- **Catalogo por dados, nao por codigo.** Cada ferramenta descreve imagem/binario,
-  instalador, comando e modelo de URL por motor com placeholders (`{url}`, `{jdbc}`,
-  `{path}`, ...). Adicionar ferramenta = adicionar dados; cada passo ainda aceita `args` extras.
-- **Duas visoes do mesmo banco.** Ferramentas em container falam com o banco efemero
-  pela rede Docker (`dbguard-db:5432`); ferramentas nativas usam a porta publicada em
-  `127.0.0.1`. O mesmo passo roda no CI e na maquina do desenvolvedor.
-- **Segredos fora da linha de comando.** Senhas vao para containers por variavel de
-  ambiente (`-e NOME`, sem valor no argv) e sao mascaradas no log.
-- **Extensoes do banco.** `engine_image` troca a imagem do banco efemero por uma derivada
-  da oficial (ex.: `pgvector/pgvector:pg16`, `postgis/postgis:16-3.5`), mantendo variaveis,
-  entrypoint e clientes; sem ela, a imagem e `postgres|mysql|mssql:<engine_version>`.
-- **SQL Server com `QUOTED_IDENTIFIER ON`.** Todo `sqlcmd` roda com `-I`, como os drivers
-  ODBC/JDBC das aplicacoes (o `sqlcmd` ODBC liga `OFF` por padrao); metodos XML, indices
-  filtrados e indices em coluna computada exigem `ON`.
-- **Drift sem dependencia paga.** `pg_dump --schema-only`, `mysqldump --no-data` e
-  catalogo `sys.*` do SQL Server, normalizados (remocao de `SET`, `\restrict`,
-  `AUTO_INCREMENT`, `DEFINER` e nomes autogerados `PK__...__HASH`).
-- **Lint por efeito, nao por texto.** O dbguard aplica a branch base (fase A) e o PR
-  (fase B) no mesmo banco efemero e compara duas fontes estruturadas: (1) o catalogo
-  antes/depois de B, lido como JSON gerado pelo proprio banco; (2) os comandos que o banco
-  executou em B, capturados no log do motor e convertidos em AST pelo `sqlglot`.
-  Vale para qualquer ferramenta (Alembic, Prisma, EF, Flyway...), porque o banco registra
-  o que recebeu. Comandos que ja rodavam na base sao descontados (multiconjunto), e DML
-  nas tabelas de controle de cada ferramenta (`meta_tables` no catalogo) e ignorado.
-- **Rename vs drop sem adivinhar.** Postgres e SQL Server expoem identificadores estaveis
-  (oid/attnum, object_id/column_id): rename mantem o id, drop+add gera outro. No MySQL o
-  rename vem do log (`RENAME COLUMN`, `CHANGE`, `RENAME TABLE`).
-- **Niveis.** `bloqueia`: drop de tabela/coluna, rename, tipo que nao e ampliacao,
-  TRUNCATE, DELETE/UPDATE sem WHERE. `aviso` (depende dos dados de producao):
-  SET NOT NULL, coluna NOT NULL sem DEFAULT em tabela existente, UNIQUE novo, ampliacao
-  de tipo, tabela recriada. Aceite consciente em `lint.allow` (`regra:objeto`, com `*`).
-- **Squawk no Postgres.** Os comandos capturados alimentam o Squawk (regras de lock e
-  zero-downtime), inclusive para ORMs que nao geram `.sql`. Achados consultivos.
-- **IA consultiva:** comenta o PR, nunca bloqueia; os portoes sao deterministicos.
+- **Catalog as data, not code.** Each tool describes its image/binary, installer, command
+  and per-engine URL template with placeholders (`{url}`, `{jdbc}`, `{path}`, ...). Adding a
+  tool means adding data; each step also accepts extra `args`.
+- **Two views of the same database.** Containerized tools reach the ephemeral database over
+  the Docker network (`inguard-db:5432`); native tools use the port published on
+  `127.0.0.1`. The same step runs in CI and on the developer's machine.
+- **Secrets stay off the command line.** Passwords reach containers through environment
+  variables (`-e NAME`, no value in argv) and are masked in the log.
+- **Database extensions.** `engine_image` swaps the ephemeral database image for one derived
+  from the official image (e.g. `pgvector/pgvector:pg16`, `postgis/postgis:16-3.5`), keeping
+  variables, entrypoint and clients; without it the image is `postgres|mysql|mssql:<engine_version>`.
+- **SQL Server with `QUOTED_IDENTIFIER ON`.** Every `sqlcmd` call runs with `-I`, like the
+  applications' ODBC/JDBC drivers (ODBC `sqlcmd` defaults to `OFF`); XML methods, filtered
+  indexes and indexes on computed columns require `ON`.
+- **Drift with no paid dependency.** `pg_dump --schema-only`, `mysqldump --no-data` and the
+  SQL Server `sys.*` catalog, normalized (removing `SET`, `\restrict`, `AUTO_INCREMENT`,
+  `DEFINER` and autogenerated `PK__...__HASH` names).
+- **Lint by effect, not by text.** inguard applies the base branch (phase A) and the PR
+  (phase B) to the same ephemeral database and compares two structured sources: (1) the
+  catalog before/after B, read as JSON produced by the database itself; (2) the statements
+  the database executed in B, captured from the engine's log and parsed into an AST by
+  `sqlglot`. This works for any tool (Alembic, Prisma, EF, Flyway...), because the database
+  records what it received. Statements that already ran on the base are discounted
+  (multiset), and DML on each tool's control tables (`meta_tables` in the catalog) is ignored.
+- **Rename vs. drop without guessing.** Postgres and SQL Server expose stable identifiers
+  (oid/attnum, object_id/column_id): a rename keeps the id, drop+add creates a new one. On
+  MySQL the rename comes from the log (`RENAME COLUMN`, `CHANGE`, `RENAME TABLE`).
+- **Levels** (as they appear in the report). `bloqueia` (blocking): dropping a table or
+  column, renames, type changes that are not widenings, TRUNCATE, DELETE/UPDATE without
+  WHERE. `aviso` (warning, depends on production data): SET NOT NULL, a NOT NULL column
+  without DEFAULT on an existing table, a new UNIQUE, type widening, a recreated table.
+  Deliberate acceptance goes in `lint.allow` (`rule:object`, with `*`).
+- **Squawk on Postgres.** The captured statements feed Squawk (lock and zero-downtime
+  rules), including for ORMs that never produce `.sql` files. Findings are advisory.
+- **Advisory AI:** it comments on the PR and never blocks; the gates are deterministic.
 
-## Uso num projeto
+## Using it in a project
 
-1. Crie `dbguard.yml` na raiz (veja `examples/dbguard.yml`).
-2. Copie `examples/caller-pr.yml` e `examples/caller-drift.yml` para `.github/workflows/`.
-   O input `dbguard-ref` e obrigatorio e deve ser a mesma tag do `uses:` (ex.: `v0.2.0`):
-   assim o codigo instalado e o mesmo que voce fixou, nunca o `main` em movimento.
-3. Segredos no repositorio do projeto:
-   - Revisao por IA: `DBGUARD_LLM_BASE_URL`, `DBGUARD_LLM_API_KEY`, `DBGUARD_LLM_MODEL`
-     e, para Azure OpenAI com chave, `DBGUARD_LLM_AUTH=api-key`.
-   - Drift: `DBGUARD_TARGET_URL` (usuario somente leitura) como segredo do repositorio,
-     que funciona em qualquer plano; ou num environment, passando `environment:` no
-     workflow (em repositorio privado, environments exigem GitHub Pro, Team ou Enterprise).
-4. Torne os jobs `lint` e `verify` obrigatorios na protecao da branch `main`.
+1. Create `inguard.yml` at the repository root (see `examples/inguard.yml`).
+2. Copy `examples/caller-pr.yml` and `examples/caller-drift.yml` to `.github/workflows/`.
+   The `inguard-ref` input is required and must be the same tag as the `uses:` line
+   (e.g. `v0.3.0`), so the installed code is exactly what you pinned, never a moving `main`.
+3. Repository secrets in the project:
+   - AI review: `INGUARD_LLM_BASE_URL`, `INGUARD_LLM_API_KEY`, `INGUARD_LLM_MODEL` and, for
+     Azure OpenAI with a key, `INGUARD_LLM_AUTH=api-key`.
+   - Drift: `INGUARD_TARGET_URL` (a read-only user) as a repository secret, which works on
+     any plan; or in an environment, by passing `environment:` to the workflow (in a private
+     repository, environments require GitHub Pro, Team or Enterprise).
+4. Make the `lint` and `verify` jobs required in the `main` branch protection.
 
-Imagens Docker sao baixadas antes do uso com ate 4 tentativas (pausas de 5, 15 e 30 s),
-para que falhas passageiras do registro (ex.: 500/504 em auth.docker.io) nao derrubem o
-pipeline; erros permanentes (imagem ou tag inexistente) falham na hora.
+Docker images are pulled before use with up to 4 attempts (5, 15 and 30 s pauses), so
+transient registry failures (e.g. 500/504 from auth.docker.io) don't break the pipeline;
+permanent errors (missing image or tag) fail immediately.
 
-Limitacoes conhecidas: DML dentro de blocos `DO`, funcoes ou procedures nao aparece no
-log de comandos de nivel superior (o comando e listado como "nao estruturado", sem
-bloquear); riscos que dependem de dados (ex.: SET NOT NULL) sao avisos, porque o banco
-efemero esta vazio; `sql-scripts` aplica todos os arquivos num banco novo (verify e
-drift); no lint, a fase B so roda os arquivos novos ou alterados pelo PR (os identicos
-a base ja rodaram na fase A), entao scripts antigos nao precisam ser idempotentes; a captura no SQL Server exige
-2017+; CodeQL em repositorio privado exige GitHub Advanced Security; a versao do
-`pg_dump` (`engine_version`) precisa ser igual ou maior que a do servidor de producao.
+Known limitations: DML inside `DO` blocks, functions or procedures does not show up in the
+top-level statement log (the statement is listed as "unstructured", without blocking);
+data-dependent risks (e.g. SET NOT NULL) are warnings, because the ephemeral database is
+empty; `sql-scripts` applies every file to a fresh database (verify and drift); in lint,
+phase B only runs files that are new or changed in the PR (files identical to the base
+already ran in phase A), so old scripts don't need to be idempotent; capture on SQL Server
+requires 2017+; CodeQL on a private repository requires GitHub Advanced Security; the
+`pg_dump` version (`engine_version`) must be equal to or newer than the production server's.
 
-## Desenvolvimento
+## Migrating from dbguard
+
+This project was called **dbguard** up to 0.2.x; the repository is now `Caredu7Lakes/inguard`.
+
+| Before (dbguard) | Now (inguard) | Until 0.4.0 |
+|---|---|---|
+| `dbguard` command | `inguard` command | new name only |
+| `dbguard.yml` | `inguard.yml` | `dbguard.yml` is still read (with a warning) when `inguard.yml` doesn't exist |
+| `DBGUARD_TARGET_URL`, `DBGUARD_LLM_*` secrets | `INGUARD_TARGET_URL`, `INGUARD_LLM_*` | old names still work (with a warning); the new name wins |
+| `uses: Caredu7Lakes/dbguard/...` | `uses: Caredu7Lakes/inguard/...` | GitHub Actions does not follow renamed-repository redirects: change it now |
+| `dbguard-ref` / `dbguard-repo` inputs | `inguard-ref` / `inguard-repo` | new names only (from v0.3.0) |
+
+## Development
 
 ```
 python -m pip install -e ".[dev]"
 python -m pytest -q
 ```
 
-Validacao ponta a ponta (`.github/workflows/e2e.yml`): matriz Postgres, MySQL e SQL Server
-x `sql-scripts` e Flyway, com Docker real. `e2e/run.py` monta um repositorio git com base e
-PR (`e2e/<motor>/base.sql` e `pr.sql`), roda `dbguard lint --base main --json-report` e
-exige igualdade exata com `e2e/<motor>/expected.json`: um falso positivo ou negativo
-reprova o build. As fixtures trazem armadilhas (texto literal com DROP, CHECK IS NOT NULL,
-tabela temporaria, DELETE com WHERE) que nao podem virar achado.
+End-to-end validation (`.github/workflows/e2e.yml`): a matrix of Postgres, MySQL and SQL
+Server x `sql-scripts` and Flyway, with real Docker. `e2e/run.py` builds a git repository
+with a base and a PR (`e2e/<engine>/base.sql` and `pr.sql`), runs
+`inguard lint --base main --json-report` and requires an exact match with
+`e2e/<engine>/expected.json`: a single false positive or false negative fails the build.
+The fixtures include traps (a string literal containing DROP, CHECK IS NOT NULL, a
+temporary table, DELETE with WHERE) that must not become findings.
 
 ```
-python e2e/run.py --engine postgres --tool sql-scripts   # requer Docker
+python e2e/run.py --engine postgres --tool sql-scripts   # requires Docker
 ```

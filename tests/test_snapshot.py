@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from dbguard.snapshot import (
+from inguard.snapshot import (
     SNAPSHOT_SQL,
     SnapshotError,
     decode_sqlserver_base64,

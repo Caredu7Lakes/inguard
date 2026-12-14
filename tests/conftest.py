@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from dbguard.runner import CommandError, Result, Runner
+from inguard.runner import CommandError, Result, Runner
 
 
 @dataclass

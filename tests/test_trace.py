@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from dbguard import trace
+from inguard import trace
 
 
 def pg_csv(rows):

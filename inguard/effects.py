@@ -21,7 +21,7 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
-from dbguard.snapshot import Column, Snapshot, Table
+from inguard.snapshot import Column, Snapshot, Table
 
 logging.getLogger("sqlglot").setLevel(logging.ERROR)  # avisos de fallback poluem o CI
 
@@ -407,7 +407,7 @@ class Report:
 
 
 def apply_allow(findings: list[Finding], allow: tuple[str, ...]) -> list[Finding]:
-    """`lint.allow` no dbguard.yml: padroes regra:objeto (fnmatch), revisaveis no PR."""
+    """`lint.allow` no inguard.yml: padroes regra:objeto (fnmatch), revisaveis no PR."""
     return [
         replace(f, allowed=True) if any(fnmatch.fnmatchcase(f.key.lower(), p.lower()) for p in allow) else f
         for f in findings
@@ -456,7 +456,7 @@ def _cell(text: str) -> str:
 
 
 def to_markdown(report: Report, extra: list[Finding] | None = None) -> str:
-    rows = ["### dbguard lint (por efeito)", ""]
+    rows = ["### inguard lint (por efeito)", ""]
     rows.append(f"Comandos novos executados pelas migracoes do PR: {report.statements}.")
     findings = report.findings + (extra or [])
     if not findings and not report.unparsed:
@@ -476,7 +476,7 @@ def to_markdown(report: Report, extra: list[Finding] | None = None) -> str:
     if report.blocking:
         rows += [
             "",
-            "Para aceitar conscientemente, registre em `lint.allow` do dbguard.yml "
+            "Para aceitar conscientemente, registre em `lint.allow` do inguard.yml "
             "(formato `regra:objeto`, aceita `*`).",
         ]
     return "\n".join(rows)

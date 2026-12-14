@@ -1,7 +1,7 @@
 """Captura dos comandos que o banco efetivamente executou durante as migracoes.
 
 Nao importa a ferramenta (Alembic, Flyway, Prisma, scripts...): o banco registra
-o que recebeu. Marcadores `SELECT 'dbguard:<nonce>:<rotulo>'` delimitam as janelas
+o que recebeu. Marcadores `SELECT 'inguard:<nonce>:<rotulo>'` delimitam as janelas
 da fase base (A) e da fase do PR (B).
 
   postgres   log_statement=all em csvlog (arquivo lido com docker exec)
@@ -19,12 +19,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
-from dbguard.snapshot import decode_sqlserver_base64, extract_json, sqlserver_base64
+from inguard.snapshot import decode_sqlserver_base64, extract_json, sqlserver_base64
 
-PG_LOG_DIR = "/tmp/dbguard-log"
-PG_LOG_FILE = f"{PG_LOG_DIR}/dbguard.csv"
-XE_SESSION = "dbguard_trace"
-XE_FILE = "/var/opt/mssql/log/dbguard_trace.xel"
+PG_LOG_DIR = "/tmp/inguard-log"
+PG_LOG_FILE = f"{PG_LOG_DIR}/inguard.csv"
+XE_SESSION = "inguard_trace"
+XE_FILE = "/var/opt/mssql/log/inguard_trace.xel"
 
 _PG_SEVERITY, _PG_MESSAGE = 11, 13  # colunas fixas do csvlog desde o Postgres 9
 _PG_STATEMENT = re.compile(r"^(?:statement|execute [^:\s]*): ", re.DOTALL)
@@ -33,7 +33,7 @@ SERVER_ARGS: dict[str, tuple[str, ...]] = {
     "postgres": (
         "-c", "logging_collector=on", "-c", "log_destination=csvlog",
         "-c", "log_statement=all", "-c", f"log_directory={PG_LOG_DIR}",
-        "-c", "log_filename=dbguard.log", "-c", "log_rotation_age=0",
+        "-c", "log_filename=inguard.log", "-c", "log_rotation_age=0",
         "-c", "log_rotation_size=0",
     ),
     "mysql": ("--general-log=ON", "--log-output=TABLE"),
@@ -53,7 +53,7 @@ SQLSERVER_COLLECT = sqlserver_base64(
             e.x.value('(event/data[@name="statement"]/value)[1]', 'nvarchar(max)'),
             e.x.value('(event/action[@name="sql_text"]/value)[1]', 'nvarchar(max)')) AS [text]
  FROM (SELECT CAST(event_data AS XML) AS x, timestamp_utc AS ts, file_offset
-       FROM sys.fn_xe_file_target_read_file(N'/var/opt/mssql/log/dbguard_trace*.xel', NULL, NULL, NULL)) AS e
+       FROM sys.fn_xe_file_target_read_file(N'/var/opt/mssql/log/inguard_trace*.xel', NULL, NULL, NULL)) AS e
  FOR JSON PATH""",
     # timestamp_utc (SQL Server 2017+) tem precisao de 100 ns; um comando por vez => ordem estrita
     # STOP descarrega os buffers no arquivo; so roda se a sessao ainda estiver ativa
@@ -66,7 +66,7 @@ SQLSERVER_COLLECT = sqlserver_base64(
 MYSQL_COLLECT = """SELECT COALESCE(JSON_ARRAYAGG(JSON_ARRAY(g.n, CONVERT(g.argument USING utf8mb4))), JSON_ARRAY())
 FROM (SELECT ROW_NUMBER() OVER (ORDER BY event_time, thread_id) AS n, argument
       FROM mysql.general_log WHERE command_type IN ('Query', 'Execute')) AS g"""
-# event_time e TIMESTAMP(6): o dbguard executa um comando por vez, entao a ordem e estrita
+# event_time e TIMESTAMP(6): o inguard executa um comando por vez, entao a ordem e estrita
 
 
 class TraceError(RuntimeError):
@@ -88,7 +88,7 @@ class Windows:
 
 
 def marker(nonce: str, label: str) -> str:
-    return f"SELECT 'dbguard:{nonce}:{label}'"
+    return f"SELECT 'inguard:{nonce}:{label}'"
 
 
 def prepare(db: SqlExecutor) -> None:
@@ -141,7 +141,7 @@ def _index(statements: list[str], tag: str) -> int:
 
 def split_windows(statements: list[str], nonce: str) -> Windows:
     idx = {
-        label: _index(statements, f"dbguard:{nonce}:{label}")
+        label: _index(statements, f"inguard:{nonce}:{label}")
         for label in ("begin-a", "end-a", "begin-b", "end-b")
     }
     return Windows(

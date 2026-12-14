@@ -11,10 +11,10 @@ permissions:
   security-events: write
 
 jobs:
-  dbguard:
-    uses: Caredu7Lakes/dbguard/.github/workflows/db-pr.yml@v0.2.2
+  inguard:
+    uses: Caredu7Lakes/inguard/.github/workflows/db-pr.yml@v0.3.0
     with:
-      config: dbguard.yml
-      dbguard-ref: v0.2.2
+      config: inguard.yml
+      inguard-ref: v0.3.0
       codeql-languages: python
     secrets: inherit

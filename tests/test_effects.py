@@ -1,6 +1,6 @@
 import pytest
 
-from dbguard.effects import (
+from inguard.effects import (
     BLOCK,
     INFO,
     WARN,
@@ -13,7 +13,7 @@ from dbguard.effects import (
     to_dict,
     to_markdown,
 )
-from dbguard.snapshot import Column, Snapshot, Table
+from inguard.snapshot import Column, Snapshot, Table
 
 
 def col(name, type_="integer", nullable=True, default=None, identity=False, ident=None):

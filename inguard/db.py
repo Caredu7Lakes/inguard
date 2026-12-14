@@ -6,11 +6,11 @@ import secrets
 import time
 from collections.abc import Callable
 
-from dbguard.engines import Connection, Target, get_engine, image_for
-from dbguard.runner import CommandError, Runner
+from inguard.engines import Connection, Target, get_engine, image_for
+from inguard.runner import CommandError, Runner
 
-NETWORK = "dbguard-net"
-DATABASE = "dbguard"
+NETWORK = "inguard-net"
+DATABASE = "inguard"
 SQLCMD = "/opt/mssql-tools18/bin/sqlcmd"
 
 
@@ -29,7 +29,7 @@ class EphemeralDatabase:
         version: str | None,
         runner: Runner,
         *,
-        name: str = "dbguard-db",
+        name: str = "inguard-db",
         timeout: float = 180.0,
         sleep: Callable[[float], None] = time.sleep,
         server_args: tuple[str, ...] = (),

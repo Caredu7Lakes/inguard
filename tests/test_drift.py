@@ -1,6 +1,6 @@
-from dbguard.drift import diff_schemas, dump_schema, normalize, to_markdown
-from dbguard.engines import Connection
-from dbguard.runner import Result
+from inguard.drift import diff_schemas, dump_schema, normalize, to_markdown
+from inguard.engines import Connection
+from inguard.runner import Result
 
 
 def test_postgres_normalization_drops_session_noise():
