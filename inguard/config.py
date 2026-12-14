@@ -1,4 +1,4 @@
-"""Leitura e validacao do dbguard.yml."""
+"""Leitura e validacao do inguard.yml."""
 
 from __future__ import annotations
 
@@ -7,10 +7,9 @@ from pathlib import Path
 
 import yaml
 
-from dbguard.catalog import ToolSpec, load_catalog
-from dbguard.engines import SUPPORTED_ENGINES
-
-CONFIG_NAME = "dbguard.yml"
+from inguard.catalog import ToolSpec, load_catalog
+from inguard.compat import CONFIG_NAME  # noqa: F401 - reexportado para a CLI
+from inguard.engines import SUPPORTED_ENGINES
 
 
 class ConfigError(ValueError):
@@ -94,7 +93,7 @@ def make_step(
 
 def parse_config(data: dict, root: Path) -> Config:
     if not isinstance(data, dict):
-        raise ConfigError("dbguard.yml deve ser um mapa YAML")
+        raise ConfigError("inguard.yml deve ser um mapa YAML")
     engine = data.get("engine")
     if engine not in SUPPORTED_ENGINES:
         raise ConfigError(f"'engine' deve ser um de: {', '.join(SUPPORTED_ENGINES)}")

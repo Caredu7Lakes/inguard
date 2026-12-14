@@ -2,7 +2,7 @@
 
 Cada ferramenta e descrita por dados (nao por codigo). Uma ferramenta nova entra
 de duas formas: adicionando uma entrada aqui ou declarando-a em `custom_tools`
-no dbguard.yml do projeto, com o mesmo formato.
+no inguard.yml do projeto, com o mesmo formato.
 
 `meta_tables` lista as tabelas de controle da ferramenta (ignoradas pelo lint).
 

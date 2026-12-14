@@ -111,7 +111,7 @@ class Runner:
             delay = self.pull_delays[attempt - 1]
             last = output.splitlines()[-1] if output else "sem saida"
             print(
-                f"[dbguard] docker pull {image} falhou (tentativa {attempt}/{attempts}); "
+                f"[inguard] docker pull {image} falhou (tentativa {attempt}/{attempts}); "
                 f"nova tentativa em {delay:g}s: {last}",
                 file=sys.stderr,
                 flush=True,

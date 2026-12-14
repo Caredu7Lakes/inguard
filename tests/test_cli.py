@@ -5,10 +5,10 @@ import subprocess
 
 import pytest
 
-import dbguard.cli as cli
-from dbguard import snapshot, trace
-from dbguard.cli import EXIT_ERROR, EXIT_FAILED, EXIT_FINDINGS, EXIT_OK, main
-from dbguard.engines import Connection, Target
+import inguard.cli as cli
+from inguard import snapshot, trace
+from inguard.cli import EXIT_ERROR, EXIT_FAILED, EXIT_FINDINGS, EXIT_OK, main
+from inguard.engines import Connection, Target
 
 EMPTY_SNAP = json.dumps({"tables": [], "columns": [], "uniques": []})
 
@@ -45,7 +45,7 @@ class FakeDb:
         FakeDb.instances.append(self)
 
     def start(self):
-        conn = Connection("127.0.0.1", 5432, "postgres", "pw", "dbguard")
+        conn = Connection("127.0.0.1", 5432, "postgres", "pw", "inguard")
         return Target(self.engine, conn, conn, ephemeral=True)
 
     def exec_sql(self, sql):
@@ -87,13 +87,13 @@ def fake(monkeypatch):
 
 
 def write_repo(tmp_path, extra=""):
-    (tmp_path / "dbguard.yml").write_text(
+    (tmp_path / "inguard.yml").write_text(
         "engine: postgres\nmigrations:\n  - tool: sql-scripts\n    path: migrations\n" + extra
     )
     (tmp_path / "migrations").mkdir(exist_ok=True)
     (tmp_path / "migrations" / "001_init.sql").write_text("CREATE TABLE a(id int);")
     FakeDb.root = tmp_path.resolve()
-    return str(tmp_path / "dbguard.yml")
+    return str(tmp_path / "inguard.yml")
 
 
 def test_lint_clean(tmp_path, fake):
@@ -141,7 +141,7 @@ def test_lint_calls_squawk_only_for_postgres_and_when_enabled(tmp_path, fake, mo
 def test_lint_missing_markers_is_execution_failure(tmp_path, fake, monkeypatch):
     cfg = write_repo(tmp_path)
     monkeypatch.setattr(FakeDb, "read_file", lambda self, path: "")
-    monkeypatch.setattr("dbguard.trace.time.sleep", lambda _: None)
+    monkeypatch.setattr("inguard.trace.time.sleep", lambda _: None)
     assert main(["-q", "-c", cfg, "lint"]) == EXIT_FAILED
     assert FakeDb.instances[-1].stopped
 
@@ -160,7 +160,7 @@ def test_lint_with_base_runs_phase_a_in_worktree_and_cleans_up(tmp_path, fake):
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "base")
     _git(repo, "checkout", "-qb", "pr")
-    (repo / "dbguard.yml").write_text(
+    (repo / "inguard.yml").write_text(
         "engine: postgres\nmigrations:\n  - tool: sql-scripts\n    path: migrations\n"
         "  - tool: sql-scripts\n    path: novos\n"
     )
@@ -190,9 +190,10 @@ def test_review_reads_lint_report(tmp_path, monkeypatch):
     cfg = write_repo(repo)
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "base")
-    for var in ("DBGUARD_LLM_BASE_URL", "DBGUARD_LLM_API_KEY", "DBGUARD_LLM_MODEL"):
-        monkeypatch.delenv(var, raising=False)
-    (repo / "lint.md").write_text("### dbguard lint", encoding="utf-8")
+    for var in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"):
+        for prefix in ("INGUARD_", "DBGUARD_"):
+            monkeypatch.delenv(prefix + var, raising=False)
+    (repo / "lint.md").write_text("### inguard lint", encoding="utf-8")
     out = repo / "review.md"
     code = main(["-q", "-c", cfg, "review", "--base", "main", "--lint-report", str(repo / "lint.md"), "--report", str(out)])
     assert code == EXIT_OK and "desativada" in out.read_text(encoding="utf-8")
@@ -218,21 +219,21 @@ def test_adhoc_migrate_without_config_requires_engine(tmp_path, monkeypatch):
 
 
 def test_bad_config_is_usage_error(tmp_path):
-    (tmp_path / "dbguard.yml").write_text("engine: oracle\nmigrations: []\n")
-    assert main(["-q", "-c", str(tmp_path / "dbguard.yml"), "lint"]) == EXIT_ERROR
+    (tmp_path / "inguard.yml").write_text("engine: oracle\nmigrations: []\n")
+    assert main(["-q", "-c", str(tmp_path / "inguard.yml"), "lint"]) == EXIT_ERROR
 
 
 def test_command_failure_is_distinct_from_findings(tmp_path, monkeypatch):
-    from dbguard.runner import CommandError
+    from inguard.runner import CommandError
 
     write_repo(tmp_path)
 
     def boom(*args, **kwargs):
         raise CommandError("docker run", 125)
 
-    monkeypatch.setattr("dbguard.cli.EphemeralDatabase.start", boom)
-    monkeypatch.setenv("DBGUARD_TARGET_URL", "postgres://u:p@h:5432/db")
-    assert main(["-q", "-c", str(tmp_path / "dbguard.yml"), "drift"]) == EXIT_FAILED
+    monkeypatch.setattr("inguard.cli.EphemeralDatabase.start", boom)
+    monkeypatch.setenv("INGUARD_TARGET_URL", "postgres://u:p@h:5432/db")
+    assert main(["-q", "-c", str(tmp_path / "inguard.yml"), "drift"]) == EXIT_FAILED
 
 
 def test_lint_writes_json_report(tmp_path, fake):

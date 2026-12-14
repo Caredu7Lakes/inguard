@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from dbguard.runner import CommandError, Result, Runner
+from inguard.runner import CommandError, Result, Runner
 
 
 def test_output_is_decoded_as_utf8_on_any_platform():

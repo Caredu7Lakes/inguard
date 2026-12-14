@@ -1,6 +1,6 @@
 import pytest
 
-from dbguard.engines import image_for, parse_url, target_from_url
+from inguard.engines import image_for, parse_url, target_from_url
 
 
 def test_parse_asyncpg_url_keeps_query_and_decodes_password():

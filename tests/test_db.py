@@ -1,7 +1,7 @@
 import pytest
 
-from dbguard.db import NETWORK, EphemeralDatabase
-from dbguard.runner import Result
+from inguard.db import NETWORK, EphemeralDatabase
+from inguard.runner import Result
 
 
 def _wire(runner, port_line="127.0.0.1:55432"):
@@ -19,14 +19,14 @@ def test_postgres_start_builds_target(runner):
     assert "postgres:15" in run and "127.0.0.1::5432" in run
     assert runner.images == ["postgres:15"]  # imagem garantida (pull com novas tentativas) antes do run
     assert target.host_view.port == 55432
-    assert target.docker_view.host == "dbguard-db" and target.docker_view.network == NETWORK
+    assert target.docker_view.host == "inguard-db" and target.docker_view.network == NETWORK
     assert target.ephemeral
 
 
 def test_sqlserver_creates_database_after_ready(runner):
     _wire(runner, "127.0.0.1:51433")
     target = EphemeralDatabase("sqlserver", None, runner, sleep=lambda _: None).start()
-    creates = [c.args for c in runner.calls if "CREATE DATABASE [dbguard]" in c.args]
+    creates = [c.args for c in runner.calls if "CREATE DATABASE [inguard]" in c.args]
     assert creates
     assert target.host_view.user == "sa"
 
@@ -67,7 +67,7 @@ def test_secrets_never_in_argv_and_go_by_env(runner):
         assert all(db.password not in arg for arg in call.args)
     run = next(c for c in runner.calls if c.args[:3] == ["docker", "run", "-d"])
     assert "MSSQL_SA_PASSWORD" in run.args and run.env["MSSQL_SA_PASSWORD"] == db.password
-    create = next(c for c in runner.calls if "CREATE DATABASE [dbguard]" in c.args)
+    create = next(c for c in runner.calls if "CREATE DATABASE [inguard]" in c.args)
     assert create.env["SQLCMDPASSWORD"] == db.password and "-y" in create.args
 
 
@@ -89,7 +89,7 @@ def test_exec_sql_runs_native_client_inside_container(runner, engine, client, se
     assert db.exec_sql("SELECT 1") == "saida"
     call = runner.calls[-1]
     assert call.args[:4] == ["docker", "exec", "-e", secret]
-    assert call.args[4] == "dbguard-db" and call.args[5] == client and call.args[-2:] != ["-p", db.password]
+    assert call.args[4] == "inguard-db" and call.args[5] == client and call.args[-2:] != ["-p", db.password]
     assert "SELECT 1" in call.args and call.env[secret] == db.password
 
 

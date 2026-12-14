@@ -3,23 +3,28 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "dbguard"
-version = "0.2.2"
-description = "Pipeline universal de banco de dados: migracao em banco efemero, lint por efeito, drift de schema e revisao por IA."
+name = "inguard"
+version = "0.3.0"
+description = "Database migration guardrails for CI: ephemeral-database runs, effect-based lint, schema drift detection and optional AI review."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
+keywords = ["database-migrations", "schema-drift", "postgresql", "mysql", "sql-server", "ci-cd", "linting"]
 dependencies = ["PyYAML>=6.0", "sqlglot>=30.39,<31", "squawk-cli>=2.75,<3"]
+
+[project.urls]
+Repository = "https://github.com/Caredu7Lakes/inguard"
+Issues = "https://github.com/Caredu7Lakes/inguard/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 
 [project.scripts]
-dbguard = "dbguard.cli:main"
+inguard = "inguard.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["dbguard*"]
+include = ["inguard*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

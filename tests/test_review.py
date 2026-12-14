@@ -2,12 +2,12 @@ import json
 
 import pytest
 
-from dbguard.review import review_diff
+from inguard.review import review_diff
 
 ENV = {
-    "DBGUARD_LLM_BASE_URL": "https://api.example.com/v1/",
-    "DBGUARD_LLM_API_KEY": "k-123",
-    "DBGUARD_LLM_MODEL": "model-x",
+    "INGUARD_LLM_BASE_URL": "https://api.example.com/v1/",
+    "INGUARD_LLM_API_KEY": "k-123",
+    "INGUARD_LLM_MODEL": "model-x",
 }
 
 
@@ -35,7 +35,7 @@ def test_bearer_auth_and_payload():
 
 def test_azure_api_key_header():
     captured = {}
-    review_diff("+x", "", environ={**ENV, "DBGUARD_LLM_AUTH": "api-key"}, post=fake_post(captured))
+    review_diff("+x", "", environ={**ENV, "INGUARD_LLM_AUTH": "api-key"}, post=fake_post(captured))
     assert captured["headers"]["api-key"] == "k-123"
     assert "Authorization" not in captured["headers"]
 

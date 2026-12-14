@@ -5,9 +5,9 @@ from __future__ import annotations
 import difflib
 import re
 
-from dbguard.clients import SQLCMD, run_client, sqlcmd_args
-from dbguard.engines import Connection
-from dbguard.runner import Runner
+from inguard.clients import SQLCMD, run_client, sqlcmd_args
+from inguard.engines import Connection
+from inguard.runner import Runner
 
 SQLSERVER_CATALOG = """SET NOCOUNT ON;
 SELECT 'COLUMN|' + s.name + '.' + t.name + '|' + c.name + '|' + ty.name + '|'
@@ -102,11 +102,11 @@ def diff_schemas(expected: list[str], actual: list[str], target_label: str) -> l
 
 def to_markdown(diff: list[str], target_label: str, limit: int = 300) -> str:
     if not diff:
-        return f"### dbguard drift\nSem drift: `{target_label}` corresponde as migracoes do repositorio."
+        return f"### inguard drift\nSem drift: `{target_label}` corresponde as migracoes do repositorio."
     shown = diff[:limit]
     more = f"\n... (+{len(diff) - limit} linhas)" if len(diff) > limit else ""
     return (
-        "### dbguard drift\n"
+        "### inguard drift\n"
         f"`{target_label}` diverge do schema produzido pelas migracoes do repositorio.\n\n"
         "Linhas com `-` existem so no repo; com `+`, so no banco (mudanca manual ou hotfix).\n\n"
         "```diff\n" + "\n".join(shown) + more + "\n```"

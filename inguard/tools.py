@@ -7,10 +7,10 @@ import shlex
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote, urlencode
 
-from dbguard.clients import mount_args, run_sql_file
-from dbguard.config import Step
-from dbguard.engines import Connection, Target
-from dbguard.runner import Runner
+from inguard.clients import mount_args, run_sql_file
+from inguard.config import Step
+from inguard.engines import Connection, Target
+from inguard.runner import Runner
 
 _DOWN_FILE = re.compile(r"(\.down\.sql$)|(^U\d+__.*\.sql$)", re.IGNORECASE)
 
@@ -176,10 +176,10 @@ def apply_step(
         conn = target.docker_view
         files = sql_files(root, step.path)
         if not files:
-            print(f"[dbguard] nenhum .sql em {step.path}; passo ignorado")
+            print(f"[inguard] nenhum .sql em {step.path}; passo ignorado")
         pending = [rel for rel in files if not unchanged_since_base(root, base_root, rel)]
         if len(pending) < len(files):
-            print(f"[dbguard] {len(files) - len(pending)} arquivo(s) sem mudanca desde a base: ja aplicados na fase A")
+            print(f"[inguard] {len(files) - len(pending)} arquivo(s) sem mudanca desde a base: ja aplicados na fase A")
         for rel in pending:
             run_sql_file(runner, target.engine, engine_version, conn, root, rel)
         return

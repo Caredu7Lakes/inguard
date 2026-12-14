@@ -25,16 +25,16 @@ def test_workflow_parses(path):
 
 
 @pytest.mark.parametrize("name", REUSABLE)
-def test_dbguard_ref_is_required_without_mutable_default(name):
-    ref = triggers(load(ROOT / ".github" / "workflows" / name))["workflow_call"]["inputs"]["dbguard-ref"]
+def test_inguard_ref_is_required_without_mutable_default(name):
+    ref = triggers(load(ROOT / ".github" / "workflows" / name))["workflow_call"]["inputs"]["inguard-ref"]
     assert ref.get("required") is True and "default" not in ref
 
 
 @pytest.mark.parametrize("name", ["caller-pr.yml", "caller-drift.yml"])
 def test_examples_install_the_same_tag_they_call(name):
-    job = load(ROOT / "examples" / name)["jobs"]["dbguard"]
+    job = load(ROOT / "examples" / name)["jobs"]["inguard"]
     tag = job["uses"].rsplit("@", 1)[1]
-    assert job["with"]["dbguard-ref"] == tag
+    assert job["with"]["inguard-ref"] == tag
 
 
 def _e2e():
@@ -88,7 +88,7 @@ def test_e2e_build_repo_creates_base_and_pr_branches(tmp_path):
     files_on_main = subprocess.run(
         ["git", "ls-tree", "-r", "--name-only", "main"], cwd=tmp_path, capture_output=True, text=True, check=True
     ).stdout.split()
-    assert "sql/V2__pr.sql" not in files_on_main and "dbguard.yml" in files_on_main
+    assert "sql/V2__pr.sql" not in files_on_main and "inguard.yml" in files_on_main
 
 
 # majors que ainda rodam em Node 20 (depreciado pelo GitHub) -> nao podem voltar
@@ -144,17 +144,32 @@ def test_drift_uses_repository_secret_by_default_and_environment_when_given():
 def test_drift_fails_fast_without_target_secret():
     steps = load(ROOT / ".github" / "workflows" / "db-drift.yml")["jobs"]["drift"]["steps"]
     script = next(s for s in steps if s.get("id") == "drift")["run"]
-    assert script.index('-z "$DBGUARD_TARGET_URL"') < script.index("dbguard -c")
+    assert script.index('-z "$INGUARD_TARGET_URL"') < script.index("inguard -c")
 
 
 def test_example_drift_works_on_free_plan():
-    job = load(ROOT / "examples" / "caller-drift.yml")["jobs"]["dbguard"]
+    job = load(ROOT / "examples" / "caller-drift.yml")["jobs"]["inguard"]
     assert "environment" not in job["with"] and job["secrets"] == "inherit"
 
 
 def test_package_version_matches_example_tags():
-    from dbguard import __version__
+    from inguard import __version__
 
     for name in ("caller-pr.yml", "caller-drift.yml"):
-        tag = load(ROOT / "examples" / name)["jobs"]["dbguard"]["uses"].rsplit("@", 1)[1]
+        tag = load(ROOT / "examples" / name)["jobs"]["inguard"]["uses"].rsplit("@", 1)[1]
         assert tag == f"v{__version__}"
+
+
+def test_reusable_workflows_accept_legacy_secret_names_until_0_4_0():
+    # Quem vem do dbguard ainda tem segredos DBGUARD_*: o nome novo tem precedencia.
+    drift = (ROOT / ".github" / "workflows" / "db-drift.yml").read_text(encoding="utf-8")
+    assert "${{ secrets.INGUARD_TARGET_URL || secrets.DBGUARD_TARGET_URL }}" in drift
+    pr = (ROOT / ".github" / "workflows" / "db-pr.yml").read_text(encoding="utf-8")
+    for var in ("BASE_URL", "API_KEY", "MODEL", "AUTH"):
+        assert f"${{{{ secrets.INGUARD_LLM_{var} || secrets.DBGUARD_LLM_{var} }}}}" in pr
+
+
+def test_nothing_still_points_to_the_old_repository():
+    # GitHub Actions nao segue redirect de repo renomeado em `uses:`
+    for path in [*(ROOT / ".github" / "workflows").glob("*.yml"), *(ROOT / "examples").glob("*.yml")]:
+        assert "Caredu7Lakes/dbguard" not in path.read_text(encoding="utf-8"), path.name

@@ -1,4 +1,4 @@
-"""Linha de comando do dbguard."""
+"""Linha de comando do inguard."""
 
 from __future__ import annotations
 
@@ -16,17 +16,17 @@ from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 
-from dbguard import __version__, effects, snapshot, trace
-from dbguard.catalog import ToolSpec, load_catalog
-from dbguard.config import CONFIG_NAME, Config, ConfigError, Step, load_config, make_step
-from dbguard.db import EphemeralDatabase
-from dbguard.drift import diff_schemas, dump_schema, normalize
-from dbguard.drift import to_markdown as drift_markdown
-from dbguard.engines import Target, target_from_url
-from dbguard.review import review_diff
-from dbguard.runner import CommandError, Runner
-from dbguard.squawk import SquawkError, run_squawk
-from dbguard.tools import ToolError, apply_step, render_context
+from inguard import __version__, compat, effects, snapshot, trace
+from inguard.catalog import ToolSpec, load_catalog
+from inguard.config import CONFIG_NAME, Config, ConfigError, Step, load_config, make_step
+from inguard.db import EphemeralDatabase
+from inguard.drift import diff_schemas, dump_schema, normalize
+from inguard.drift import to_markdown as drift_markdown
+from inguard.engines import Target, target_from_url
+from inguard.review import review_diff
+from inguard.runner import CommandError, Runner
+from inguard.squawk import SquawkError, run_squawk
+from inguard.tools import ToolError, apply_step, render_context
 
 EXIT_OK, EXIT_FINDINGS, EXIT_ERROR, EXIT_FAILED = 0, 1, 2, 3
 
@@ -45,7 +45,7 @@ def _write_report(path: str | None, content: str) -> None:
 
 
 def _target_from_env(var: str, runner: Runner) -> Target:
-    url = os.environ.get(var)
+    url = compat.getenv(var, os.environ)
     if not url:
         raise ConfigError(f"variavel de ambiente {var} vazia: informe a URL do banco alvo")
     target = target_from_url(url)
@@ -64,7 +64,7 @@ def _base_tree(runner: Runner, root: Path, base: str | None) -> Iterator[Path | 
         yield None
         return
     top = Path(_git_lines(runner, root, ["rev-parse", "--show-toplevel"]).strip()).resolve()
-    tmp = Path(tempfile.mkdtemp(prefix="dbguard-base-"))
+    tmp = Path(tempfile.mkdtemp(prefix="inguard-base-"))
     tree = tmp / "tree"
     runner.run(["git", "worktree", "add", "--detach", str(tree), base], cwd=str(root), capture=True)
     try:
@@ -90,7 +90,7 @@ def _apply_all(
     cfg: Config, target: Target, runner: Runner, steps: tuple[Step, ...], base_root: Path | None = None
 ) -> None:
     for i, step in enumerate(steps, 1):
-        print(f"[dbguard] passo {i}/{len(steps)}: {step.tool.name} ({step.path})", file=sys.stderr)
+        print(f"[inguard] passo {i}/{len(steps)}: {step.tool.name} ({step.path})", file=sys.stderr)
         apply_step(step, target, runner, cfg.root, cfg.engine_version, base_root=base_root)
 
 
@@ -123,7 +123,7 @@ def _adhoc_config(args: argparse.Namespace) -> Config:
     base = load_config(args.config) if Path(args.config).is_file() else None
     engine = args.engine or (base.engine if base else None)
     if not engine:
-        raise ConfigError("sem dbguard.yml: informe --engine")
+        raise ConfigError("sem inguard.yml: informe --engine")
     catalog = base.catalog if base else load_catalog()
     step = make_step(
         catalog, engine,
@@ -150,10 +150,10 @@ def cmd_migrate(args: argparse.Namespace, runner: Runner) -> int:
     target = db.start()
     try:
         _apply_all(cfg, target, runner, cfg.steps)
-        print("[dbguard] migracoes aplicadas no banco efemero com sucesso", file=sys.stderr)
+        print("[inguard] migracoes aplicadas no banco efemero com sucesso", file=sys.stderr)
     finally:
         if args.keep:
-            print(f"[dbguard] banco mantido: {target.host_view.host}:{target.host_view.port}", file=sys.stderr)
+            print(f"[inguard] banco mantido: {target.host_view.host}:{target.host_view.port}", file=sys.stderr)
         else:
             db.stop()
     return EXIT_OK
@@ -167,12 +167,12 @@ def cmd_verify(args: argparse.Namespace, runner: Runner) -> int:
         _apply_all(cfg, target, runner, cfg.steps)
         _run_tests(cfg, target, runner)
     except CommandError as exc:
-        print(f"[dbguard] verificacao falhou: {exc}", file=sys.stderr)
+        print(f"[inguard] verificacao falhou: {exc}", file=sys.stderr)
         return EXIT_FINDINGS
     finally:
         if not args.keep:
             db.stop()
-    print("[dbguard] verificacao concluida: migracoes e testes ok", file=sys.stderr)
+    print("[inguard] verificacao concluida: migracoes e testes ok", file=sys.stderr)
     return EXIT_OK
 
 
@@ -195,19 +195,19 @@ def cmd_lint(args: argparse.Namespace, runner: Runner) -> int:
                     s for s in cfg.steps
                     if (base_root / s.path).exists() and (base_root / s.workdir).is_dir()
                 )
-                print("[dbguard] fase A: estado da base", file=sys.stderr)
+                print("[inguard] fase A: estado da base", file=sys.stderr)
                 _apply_all(replace(cfg, root=base_root), target, runner, steps_a)
             db.exec_sql(trace.marker(nonce, "end-a"))
             before = snapshot.take(db)
             db.exec_sql(trace.marker(nonce, "begin-b"))
-            print("[dbguard] fase B: migracoes do PR", file=sys.stderr)
+            print("[inguard] fase B: migracoes do PR", file=sys.stderr)
             _apply_all(cfg, target, runner, cfg.steps, base_root=base_root)
             db.exec_sql(trace.marker(nonce, "end-b"))
             after = snapshot.take(db)
             windows = trace.collect(db, nonce)
         finally:
             if args.keep:
-                print(f"[dbguard] banco mantido: {target.host_view.host}:{target.host_view.port}", file=sys.stderr)
+                print(f"[inguard] banco mantido: {target.host_view.host}:{target.host_view.port}", file=sys.stderr)
             else:
                 db.stop()
 
@@ -274,9 +274,12 @@ def cmd_review(args: argparse.Namespace, runner: Runner) -> int:
 
 # ------------------------------------------------------------------------ parser
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="dbguard", description="Pipeline universal de banco de dados.")
-    p.add_argument("--version", action="version", version=f"dbguard {__version__}")
-    p.add_argument("-c", "--config", default=CONFIG_NAME, help="caminho do dbguard.yml")
+    p = argparse.ArgumentParser(prog="inguard", description="Pipeline universal de banco de dados.")
+    p.add_argument("--version", action="version", version=f"inguard {__version__}")
+    p.add_argument(
+        "-c", "--config", default=None,
+        help=f"caminho da config (padrao: {CONFIG_NAME}; aceita dbguard.yml ate a {compat.REMOVAL})",
+    )
     p.add_argument("-q", "--quiet", action="store_true", help="nao ecoa os comandos executados")
     sub = p.add_subparsers(dest="command", required=True)
 
@@ -284,7 +287,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     m = sub.add_parser("migrate", help="aplica migracoes (banco efemero por padrao)")
     m.add_argument("--target-env", help="variavel com a URL do banco real a migrar")
-    m.add_argument("--tool", help="executa uma ferramenta avulsa, sem os passos do dbguard.yml")
+    m.add_argument("--tool", help="executa uma ferramenta avulsa, sem os passos do inguard.yml")
     m.add_argument("--path", help="diretorio/arquivo das migracoes da ferramenta avulsa")
     m.add_argument("--workdir", default=".", help="diretorio de trabalho da ferramenta avulsa")
     m.add_argument("--engine", choices=["postgres", "mysql", "sqlserver"])
@@ -306,13 +309,13 @@ def build_parser() -> argparse.ArgumentParser:
     lt.set_defaults(func=cmd_lint)
 
     d = sub.add_parser("drift", help="compara o banco real com o schema das migracoes")
-    d.add_argument("--target-env", default="DBGUARD_TARGET_URL")
+    d.add_argument("--target-env", default="INGUARD_TARGET_URL")
     d.add_argument("--report")
     d.set_defaults(func=cmd_drift)
 
     r = sub.add_parser("review", help="revisao consultiva das migracoes por IA")
     r.add_argument("--base", required=True)
-    r.add_argument("--lint-report", help="relatorio do `dbguard lint` para dar contexto a IA")
+    r.add_argument("--lint-report", help="relatorio do `inguard lint` para dar contexto a IA")
     r.add_argument("--report")
     r.set_defaults(func=cmd_review)
     return p
@@ -320,12 +323,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    args.config = compat.resolve_config_path(args.config)
     runner = Runner(verbose=not args.quiet)
     try:
         return args.func(args, runner)
     except (ConfigError, ToolError, ValueError, TimeoutError) as exc:
-        print(f"[dbguard] erro: {exc}", file=sys.stderr)
+        print(f"[inguard] erro: {exc}", file=sys.stderr)
         return EXIT_ERROR
     except (CommandError, trace.TraceError, snapshot.SnapshotError, SquawkError) as exc:
-        print(f"[dbguard] {exc}", file=sys.stderr)
+        print(f"[inguard] {exc}", file=sys.stderr)
         return EXIT_FAILED

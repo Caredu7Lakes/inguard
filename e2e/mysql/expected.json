@@ -1,10 +1,10 @@
 {
   "blocking": [
-    "alter-type:dbguard.cliente.idade",
+    "alter-type:inguard.cliente.idade",
     "delete-sem-where:pedido",
-    "drop-column:dbguard.cliente.legado",
-    "rename-column:dbguard.cliente.nome"
+    "drop-column:inguard.cliente.legado",
+    "rename-column:inguard.cliente.nome"
   ],
-  "warnings": ["alter-type-ampliacao:dbguard.cliente.email"],
+  "warnings": ["alter-type-ampliacao:inguard.cliente.email"],
   "squawk": false
 }
