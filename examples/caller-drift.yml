@@ -12,9 +12,10 @@ permissions:
 
 jobs:
   inguard:
-    uses: Caredu7Lakes/inguard/.github/workflows/db-drift.yml@v0.3.0
+    uses: Caredu7Lakes/inguard/.github/workflows/db-drift.yml@v0.3.1
     with:
       config: inguard.yml
-      inguard-ref: v0.3.0
+      inguard-ref: v0.3.1
       # environment: production   # so com GitHub Pro/Team/Enterprise (repo privado) ou repo publico
-    secrets: inherit
+    secrets:   # so o que o workflow declara
+      INGUARD_TARGET_URL: ${{ secrets.INGUARD_TARGET_URL }}

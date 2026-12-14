@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -91,23 +92,78 @@ def test_e2e_build_repo_creates_base_and_pr_branches(tmp_path):
     assert "sql/V2__pr.sql" not in files_on_main and "inguard.yml" in files_on_main
 
 
-# majors que ainda rodam em Node 20 (depreciado pelo GitHub) -> nao podem voltar
-NODE20_MAJORS = (
-    "actions/checkout@v4", "actions/setup-python@v5", "actions/upload-artifact@v4",
-    "actions/download-artifact@v4", "github/codeql-action/init@v3", "github/codeql-action/analyze@v3",
-)
+_PINNED = re.compile(r"uses:\s*([\w.\-]+/[\w.\-/]+)@([0-9a-f]{40}) # v(\d+)\.(\d+)\.(\d+)\s*$")
+_USES = re.compile(r"^\s*(?:-\s*)?uses:\s*(\S+)", re.MULTILINE)
+# majors minimos: os anteriores rodam em Node 20 (depreciado pelo GitHub) e nao podem voltar
+MIN_MAJOR = {
+    "actions/checkout": 5, "actions/setup-python": 6, "actions/upload-artifact": 6,
+    "actions/download-artifact": 7, "github/codeql-action/init": 4, "github/codeql-action/analyze": 4,
+}
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 
 
-@pytest.mark.parametrize("path", sorted((ROOT / ".github" / "workflows").glob("*.yml")), ids=lambda p: p.name)
+def _action_uses(text):
+    """Linhas `uses:` de Actions externas (exclui workflows locais `./`)."""
+    return [line.strip() for line in text.splitlines() if _USES.match(line) and "uses: ./" not in line]
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+def test_every_action_is_pinned_to_a_full_commit_sha(path):
+    # Tag de Action e mutavel; o SHA do commit nao. O comentario guarda a versao (Dependabot o atualiza).
+    lines = _action_uses(path.read_text(encoding="utf-8"))
+    assert lines
+    for line in lines:
+        assert _PINNED.search(line), f"{path.name}: Action sem SHA de 40 caracteres + '# vX.Y.Z': {line}"
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
 def test_no_node20_action_majors(path):
-    text = path.read_text(encoding="utf-8")
-    assert not [ref for ref in NODE20_MAJORS if ref in text]
+    for line in _action_uses(path.read_text(encoding="utf-8")):
+        name, _sha, major = _PINNED.search(line).groups()[:3]
+        assert int(major) >= MIN_MAJOR.get(name, 0), f"{path.name}: {name} v{major} roda em Node 20"
+
+
+def test_same_action_uses_the_same_sha_everywhere():
+    seen = {}
+    for path in WORKFLOWS:
+        for line in _action_uses(path.read_text(encoding="utf-8")):
+            name, sha = _PINNED.search(line).groups()[:2]
+            assert seen.setdefault(name, sha) == sha, f"{name} com SHAs diferentes"
 
 
 def test_artifact_majors_are_compatible_pair():
     text = (ROOT / ".github" / "workflows" / "db-pr.yml").read_text(encoding="utf-8")
     # download v8 deixou de descompactar; o par v6/v7 mantem o comportamento do v4
-    assert "actions/upload-artifact@v6" in text and "actions/download-artifact@v7" in text
+    majors = {m.group(1): m.group(3) for m in map(_PINNED.search, _action_uses(text)) if m}
+    assert majors["actions/upload-artifact"] == "6" and majors["actions/download-artifact"] == "7"
+
+
+def test_dependabot_updates_actions_and_python_dependencies():
+    cfg = load(ROOT / ".github" / "dependabot.yml")
+    assert {u["package-ecosystem"] for u in cfg["updates"]} == {"github-actions", "pip"}
+
+
+def _declared_secrets(name):
+    return set(triggers(load(ROOT / ".github" / "workflows" / name))["workflow_call"].get("secrets") or {})
+
+
+@pytest.mark.parametrize("name", REUSABLE)
+def test_reusable_workflows_declare_exactly_the_secrets_they_read(name):
+    # Sem `secrets: inherit`: o chamador so passa o que e declarado (segredo nao declarado e erro).
+    text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+    used = set(re.findall(r"secrets\.([A-Z0-9_]+)", text)) - {"GITHUB_TOKEN"}
+    assert used == _declared_secrets(name)
+    assert all(not spec.get("required") for spec in
+               triggers(load(ROOT / ".github" / "workflows" / name))["workflow_call"]["secrets"].values())
+
+
+@pytest.mark.parametrize(("example", "called"), [("caller-pr.yml", "db-pr.yml"), ("caller-drift.yml", "db-drift.yml")])
+def test_examples_pass_only_declared_new_secrets(example, called):
+    secrets = load(ROOT / "examples" / example)["jobs"]["inguard"]["secrets"]
+    assert isinstance(secrets, dict), "exemplo usa secrets: inherit (vaza todos os segredos do repo)"
+    assert set(secrets) <= _declared_secrets(called)
+    for key, value in secrets.items():
+        assert key.startswith("INGUARD_") and value == f"${{{{ secrets.{key} }}}}"
 
 
 def test_e2e_repo_is_world_readable_like_a_real_checkout(monkeypatch, tmp_path):
@@ -149,7 +205,7 @@ def test_drift_fails_fast_without_target_secret():
 
 def test_example_drift_works_on_free_plan():
     job = load(ROOT / "examples" / "caller-drift.yml")["jobs"]["inguard"]
-    assert "environment" not in job["with"] and job["secrets"] == "inherit"
+    assert "environment" not in job["with"] and set(job["secrets"]) == {"INGUARD_TARGET_URL"}
 
 
 def test_package_version_matches_example_tags():
@@ -173,3 +229,10 @@ def test_nothing_still_points_to_the_old_repository():
     # GitHub Actions nao segue redirect de repo renomeado em `uses:`
     for path in [*(ROOT / ".github" / "workflows").glob("*.yml"), *(ROOT / "examples").glob("*.yml")]:
         assert "Caredu7Lakes/dbguard" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_ci_runs_actionlint_with_pinned_versions():
+    steps = load(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]["actionlint"]["steps"]
+    runs = " ".join(s.get("run", "") for s in steps)
+    assert re.search(r"actionlint-py==[\d.]+", runs) and re.search(r"shellcheck-py==[\d.]+", runs)
+    assert "actionlint" in [s.get("run") for s in steps]

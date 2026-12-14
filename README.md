@@ -94,15 +94,23 @@ Technical decisions:
 
 1. Create `inguard.yml` at the repository root (see `examples/inguard.yml`).
 2. Copy `examples/caller-pr.yml` and `examples/caller-drift.yml` to `.github/workflows/`.
-   The `inguard-ref` input is required and must be the same tag as the `uses:` line
-   (e.g. `v0.3.0`), so the installed code is exactly what you pinned, never a moving `main`.
-3. Repository secrets in the project:
+   The `inguard-ref` input is required and must be the same ref as the `uses:` line
+   (e.g. `v0.3.1`), so the installed code is exactly what you pinned, never a moving `main`.
+   Tags can be moved; for the strongest guarantee, use the tag's full commit SHA in both
+   places (`@<sha> # v0.3.1` and `inguard-ref: <sha>`).
+3. Pass secrets explicitly, as the examples do (`secrets:` with only the declared names),
+   not `secrets: inherit`, which hands every repository secret to the called workflow.
+   Repository secrets in the project:
    - AI review: `INGUARD_LLM_BASE_URL`, `INGUARD_LLM_API_KEY`, `INGUARD_LLM_MODEL` and, for
      Azure OpenAI with a key, `INGUARD_LLM_AUTH=api-key`.
    - Drift: `INGUARD_TARGET_URL` (a read-only user) as a repository secret, which works on
      any plan; or in an environment, by passing `environment:` to the workflow (in a private
      repository, environments require GitHub Pro, Team or Enterprise).
 4. Make the `lint` and `verify` jobs required in the `main` branch protection.
+
+inguard's own workflows pin every Action to a full commit SHA (with the version in a
+comment); Dependabot keeps those pins and the Python dependencies up to date, and
+`actionlint` (with `shellcheck`) checks every workflow in CI.
 
 Docker images are pulled before use with up to 4 attempts (5, 15 and 30 s pauses), so
 transient registry failures (e.g. 500/504 from auth.docker.io) don't break the pipeline;
@@ -125,7 +133,7 @@ This project was called **dbguard** up to 0.2.x; the repository is now `Caredu7L
 |---|---|---|
 | `dbguard` command | `inguard` command | new name only |
 | `dbguard.yml` | `inguard.yml` | `dbguard.yml` is still read (with a warning) when `inguard.yml` doesn't exist |
-| `DBGUARD_TARGET_URL`, `DBGUARD_LLM_*` secrets | `INGUARD_TARGET_URL`, `INGUARD_LLM_*` | old names still work (with a warning); the new name wins |
+| `DBGUARD_TARGET_URL`, `DBGUARD_LLM_*` secrets | `INGUARD_TARGET_URL`, `INGUARD_LLM_*` | old names still work (with a warning); the new name wins. With explicit `secrets:`, map the old secret to the new name: `INGUARD_TARGET_URL: ${{ secrets.DBGUARD_TARGET_URL }}` |
 | `uses: Caredu7Lakes/dbguard/...` | `uses: Caredu7Lakes/inguard/...` | GitHub Actions does not follow renamed-repository redirects: change it now |
 | `dbguard-ref` / `dbguard-repo` inputs | `inguard-ref` / `inguard-repo` | new names only (from v0.3.0) |
 

@@ -1,5 +1,6 @@
 # Workflow reutilizavel: portoes de banco de dados para pull requests.
-# Chamado pelo repositorio do projeto com `uses:` + `secrets: inherit`.
+# Chamado pelo repositorio do projeto com `uses:`, passando so os segredos declarados
+# abaixo (`secrets:` explicito, veja examples/caller-pr.yml).
 name: inguard-pr
 
 on:
@@ -16,7 +17,7 @@ on:
         type: string
         default: Caredu7Lakes/inguard
       inguard-ref:
-        description: Tag do inguard a instalar; use a mesma tag do `uses:` (ex. v0.3.0)
+        description: Tag ou SHA do inguard a instalar; use o mesmo ref do `uses:` (ex. v0.3.1)
         type: string
         required: true
       codeql-languages:
@@ -27,16 +28,33 @@ on:
         description: Executa a revisao por IA (precisa dos segredos INGUARD_LLM_*)
         type: boolean
         default: true
+    secrets:
+      INGUARD_LLM_BASE_URL:
+        required: false
+      INGUARD_LLM_API_KEY:
+        required: false
+      INGUARD_LLM_MODEL:
+        required: false
+      INGUARD_LLM_AUTH:
+        required: false
+      DBGUARD_LLM_BASE_URL:   # nome antigo, aceito ate a 0.4.0
+        required: false
+      DBGUARD_LLM_API_KEY:   # nome antigo, aceito ate a 0.4.0
+        required: false
+      DBGUARD_LLM_MODEL:   # nome antigo, aceito ate a 0.4.0
+        required: false
+      DBGUARD_LLM_AUTH:   # nome antigo, aceito ate a 0.4.0
+        required: false
 
 jobs:
   lint:
     name: Efeito das migracoes (banco efemero)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ inputs.python-version }}
       - name: Instala o inguard
@@ -48,7 +66,7 @@ jobs:
         run: test -f lint.md && cat lint.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: Guarda o relatorio para a revisao
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: inguard-lint
           path: lint.md
@@ -58,8 +76,8 @@ jobs:
     name: Migracoes em banco efemero + testes
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ inputs.python-version }}
       - name: Instala o inguard
@@ -71,10 +89,10 @@ jobs:
     name: Varredura de segredos (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -86,12 +104,12 @@ jobs:
       security-events: write
       contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: github/codeql-action/init@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ inputs.codeql-languages }}
           queries: security-extended
-      - uses: github/codeql-action/analyze@v4
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
 
   review:
     name: Revisao por IA (consultiva)
@@ -102,16 +120,16 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ inputs.python-version }}
       - name: Instala o inguard
         run: pip install "git+https://github.com/${{ inputs.inguard-repo }}@${{ inputs.inguard-ref }}"
       - name: Relatorio do lint
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         continue-on-error: true
         with:
           name: inguard-lint
