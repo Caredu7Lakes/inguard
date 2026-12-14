@@ -98,6 +98,7 @@ _USES = re.compile(r"^\s*(?:-\s*)?uses:\s*(\S+)", re.MULTILINE)
 MIN_MAJOR = {
     "actions/checkout": 5, "actions/setup-python": 6, "actions/upload-artifact": 6,
     "actions/download-artifact": 7, "github/codeql-action/init": 4, "github/codeql-action/analyze": 4,
+    "gitleaks/gitleaks-action": 3,  # v2 roda em Node 20 e parou de funcionar em 16/09/2026
 }
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 
@@ -132,15 +133,26 @@ def test_same_action_uses_the_same_sha_everywhere():
 
 
 def test_artifact_majors_are_compatible_pair():
+    # download v8 so descompacta o que chega como zip (Content-Type); o upload v7 continua
+    # zipando por padrao, desde que `archive: false` nao seja usado. Assim o lint.md do job
+    # lint chega extraido no job review. Major novo de qualquer um dos dois exige rever o par.
+    data = load(ROOT / ".github" / "workflows" / "db-pr.yml")
     text = (ROOT / ".github" / "workflows" / "db-pr.yml").read_text(encoding="utf-8")
-    # download v8 deixou de descompactar; o par v6/v7 mantem o comportamento do v4
     majors = {m.group(1): m.group(3) for m in map(_PINNED.search, _action_uses(text)) if m}
-    assert majors["actions/upload-artifact"] == "6" and majors["actions/download-artifact"] == "7"
+    assert majors["actions/upload-artifact"] == "7" and majors["actions/download-artifact"] == "8"
+    upload = next(s for s in data["jobs"]["lint"]["steps"] if "upload-artifact" in s.get("uses", ""))
+    download = next(s for s in data["jobs"]["review"]["steps"] if "download-artifact" in s.get("uses", ""))
+    assert upload["with"].get("archive", True) is not False
+    assert upload["with"]["name"] == download["with"]["name"] and upload["with"]["path"] == "lint.md"
 
 
 def test_dependabot_updates_actions_and_python_dependencies():
     cfg = load(ROOT / ".github" / "dependabot.yml")
     assert {u["package-ecosystem"] for u in cfg["updates"]} == {"github-actions", "pip"}
+    # so minor/patch em grupo: cada major chega num PR proprio, para ser avaliado sozinho
+    for update in cfg["updates"]:
+        for group in update["groups"].values():
+            assert sorted(group["update-types"]) == ["minor", "patch"]
 
 
 def _declared_secrets(name):

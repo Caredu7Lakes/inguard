@@ -1,5 +1,7 @@
 # Atualiza as Actions fixadas por SHA (mantendo o comentario de versao) e as
 # dependencias Python do pyproject.toml. Cada atualizacao chega como PR, com CI e e2e.
+# Minor e patch vem agrupados; cada major chega num PR proprio, para ser avaliado
+# sozinho (notas de versao, contratos em tests/test_workflows.py).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -7,9 +9,14 @@ updates:
     schedule:
       interval: weekly
     groups:
-      actions:
+      actions-minor-patch:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
+    groups:
+      pip-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
