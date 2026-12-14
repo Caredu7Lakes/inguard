@@ -1,7 +1,7 @@
 # Workflow reutilizavel: deteccao agendada de drift de schema.
-# O chamador agenda (cron) e passa `secrets: inherit`. A URL do banco vem do segredo
-# INGUARD_TARGET_URL: do repositorio (padrao, funciona em qualquer plano do GitHub) ou
-# do environment informado em `environment` (em repositorio privado, environments
+# O chamador agenda (cron) e passa so o segredo declarado abaixo (`secrets:` explicito,
+# veja examples/caller-drift.yml). A URL do banco vem do segredo INGUARD_TARGET_URL:
+# do repositorio (padrao, funciona em qualquer plano do GitHub) ou do environment informado em `environment` (em repositorio privado, environments
 # exigem GitHub Pro, Team ou Enterprise).
 name: inguard-drift
 
@@ -22,9 +22,16 @@ on:
         type: string
         default: Caredu7Lakes/inguard
       inguard-ref:
-        description: Tag do inguard a instalar; use a mesma tag do `uses:` (ex. v0.3.0)
+        description: Tag ou SHA do inguard a instalar; use o mesmo ref do `uses:` (ex. v0.3.1)
         type: string
         required: true
+    secrets:
+      INGUARD_TARGET_URL:
+        description: URL do banco de producao (usuario somente leitura)
+        required: false
+      DBGUARD_TARGET_URL:
+        description: Nome antigo de INGUARD_TARGET_URL, aceito ate a 0.4.0
+        required: false
 
 # Dois jobs com os mesmos passos (ancora YAML) e condicoes complementares: um deles
 # roda e o outro aparece como ignorado. `environment` so existe no segundo.
@@ -37,8 +44,8 @@ jobs:
       contents: read
       issues: write
     steps: &steps
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ inputs.python-version }}
       - name: Instala o inguard

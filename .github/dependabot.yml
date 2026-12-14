@@ -1,0 +1,15 @@
+# Atualiza as Actions fixadas por SHA (mantendo o comentario de versao) e as
+# dependencias Python do pyproject.toml. Cada atualizacao chega como PR, com CI e e2e.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
