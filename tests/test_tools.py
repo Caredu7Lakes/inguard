@@ -78,7 +78,7 @@ def test_host_tool_installs_when_missing(runner, tmp_path, monkeypatch):
 
 
 def test_host_tool_without_installer_raises(runner, tmp_path):
-    with pytest.raises(ToolError, match="nao encontrado"):
+    with pytest.raises(ToolError, match="not found on PATH"):
         ensure_package(step("django"), runner)
 
 
@@ -176,9 +176,9 @@ def test_mount_warns_once_when_folder_is_not_world_readable(tmp_path, capsys):
     assert clients.mount_args(private) == ["-v", f"{private}:/work"]
     clients.mount_args(private)
     err = capsys.readouterr().err
-    assert err.count("aviso") == 1 and "chmod o+rx" in err
+    assert err.count("warning") == 1 and "chmod o+rx" in err
     public = tmp_path / "publico"
     public.mkdir()
     public.chmod(0o755)
     clients.mount_args(public)
-    assert "aviso" not in capsys.readouterr().err
+    assert "warning" not in capsys.readouterr().err

@@ -92,7 +92,7 @@ def test_drift_reads_legacy_config_and_secret(tmp_path, monkeypatch, capsys, cle
     monkeypatch.setenv("DBGUARD_TARGET_URL", "postgres://u:p@h:5432/db")
     assert _drift_until_database(tmp_path, monkeypatch, ["-q", "drift"]) == EXIT_FAILED
     err = capsys.readouterr().err
-    assert "usando dbguard.yml" in err and "usando DBGUARD_TARGET_URL" in err
+    assert "using dbguard.yml" in err and "using DBGUARD_TARGET_URL" in err
 
 
 def test_drift_without_any_target_secret_is_usage_error(tmp_path, monkeypatch, clean_env):
@@ -107,3 +107,36 @@ def test_review_accepts_legacy_llm_variables(capsys):
     assert out.endswith("Sem riscos.") and captured["body"]["model"] == "model-x"
     assert captured["headers"]["Authorization"] == "Bearer k-123"
     assert "DBGUARD_LLM_" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- ids de regra antigos
+@pytest.mark.parametrize(("old", "new"), sorted(compat.LEGACY_RULES.items()))
+def test_legacy_rule_ids_in_lint_allow_are_translated_with_warning(old, new, capsys):
+    assert compat.translate_allow([f"{old}:pedido", "drop-column:*"]) == (f"{new}:pedido", "drop-column:*")
+    err = capsys.readouterr().err
+    assert f"lint.allow '{old}:pedido'" in err and f"'{new}:pedido'" in err
+
+
+def test_current_rule_ids_pass_through_silently(capsys):
+    assert compat.translate_allow(["delete-without-where:*", "squawk:prefer-robust-stmts:*"]) == (
+        "delete-without-where:*", "squawk:prefer-robust-stmts:*",
+    )
+    assert capsys.readouterr().err == ""
+
+
+def test_every_legacy_rule_maps_to_an_existing_rule():
+    from inguard.effects import RULES
+
+    assert set(compat.LEGACY_RULES.values()) <= set(RULES)
+    assert not set(compat.LEGACY_RULES) & set(RULES)
+
+
+def test_lint_allow_with_legacy_rule_id_still_allows_the_finding(tmp_path):
+    from inguard.config import parse_config
+
+    cfg = parse_config(
+        {"engine": "postgres", "migrations": [{"tool": "sql-scripts", "path": "m"}],
+         "lint": {"allow": ["delete-sem-where:pedido"]}},
+        tmp_path,
+    )
+    assert cfg.lint_allow == ("delete-without-where:pedido",)

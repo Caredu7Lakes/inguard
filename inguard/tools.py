@@ -77,15 +77,15 @@ def _fmt(template: str, ctx: dict[str, str], step: Step) -> str:
         return template.format_map(ctx)
     except KeyError as exc:
         raise ToolError(
-            f"ferramenta '{step.tool.name}': placeholder {exc} sem valor em '{template}'"
+            f"tool '{step.tool.name}': placeholder {exc} has no value in '{template}'"
         ) from None
 
 
 def render_command(step: Step, ctx: dict[str, str]) -> list[str]:
     if "{url}" in " ".join(step.tool.command + tuple(step.tool.env.values())) and not ctx["url"]:
         raise ToolError(
-            f"ferramenta '{step.tool.name}' precisa de URL e nao ha modelo para o motor; "
-            "informe 'url_template' no passo"
+            f"tool '{step.tool.name}' needs a URL and has no template for this engine; "
+            "set 'url_template' in the step"
         )
     return [_fmt(part, ctx, step) for part in (*step.tool.command, *step.args)]
 
@@ -122,14 +122,14 @@ def ensure_package(step: Step, runner: Runner) -> str | None:
             return found
         if not tool.install:
             raise ToolError(
-                f"'{tool.binary}' nao encontrado no PATH e '{tool.name}' nao tem instalacao "
-                "automatica; instale-o ou use 'setup' no passo"
+                f"'{tool.binary}' not found on PATH and '{tool.name}' has no automatic "
+                "install; install it or use 'setup' in the step"
             )
         for cmd in tool.install:
             runner.run(list(cmd))
         found = resolve_binary(runner, tool.binary)
         if not found:
-            raise ToolError(f"instalei '{tool.name}' mas '{tool.binary}' segue fora do PATH")
+            raise ToolError(f"installed '{tool.name}' but '{tool.binary}' is still not on PATH")
         return found
     return None
 
@@ -142,7 +142,7 @@ def _natural_key(name: str) -> list[object]:
 def sql_files(root: Path, rel_dir: str) -> list[str]:
     base = root / rel_dir
     if not base.is_dir():
-        raise ToolError(f"diretorio de scripts nao existe: {base}")
+        raise ToolError(f"scripts directory does not exist: {base}")
     files = [p for p in base.rglob("*.sql") if not _DOWN_FILE.search(p.name)]
     files.sort(key=lambda p: _natural_key(p.relative_to(base).as_posix()))
     return [p.relative_to(root).as_posix() for p in files]
@@ -176,10 +176,10 @@ def apply_step(
         conn = target.docker_view
         files = sql_files(root, step.path)
         if not files:
-            print(f"[inguard] nenhum .sql em {step.path}; passo ignorado")
+            print(f"[inguard] no .sql files in {step.path}; step skipped")
         pending = [rel for rel in files if not unchanged_since_base(root, base_root, rel)]
         if len(pending) < len(files):
-            print(f"[inguard] {len(files) - len(pending)} arquivo(s) sem mudanca desde a base: ja aplicados na fase A")
+            print(f"[inguard] {len(files) - len(pending)} file(s) unchanged since the base: already applied in phase A")
         for rel in pending:
             run_sql_file(runner, target.engine, engine_version, conn, root, rel)
         return

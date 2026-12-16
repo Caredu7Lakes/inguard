@@ -22,8 +22,8 @@ class UnpinnedImageError(ValueError):
 
     def __init__(self, image: str) -> None:
         super().__init__(
-            f"imagem sem digest: {image}. Rode `inguard images --resolve` e cole o bloco em "
-            "images.digests do inguard.yml (ou desligue images.require_digest)"
+            f"image without a digest: {image}. Run `inguard images --resolve` and paste the block into "
+            "images.digests in inguard.yml (or turn off images.require_digest)"
         )
         self.image = image
 
@@ -39,7 +39,7 @@ class CommandError(RuntimeError):
     """Comando externo terminou com codigo diferente de zero."""
 
     def __init__(self, display: str, returncode: int, output: str = "") -> None:
-        super().__init__(f"comando falhou ({returncode}): {display}\n{output}".rstrip())
+        super().__init__(f"command failed ({returncode}): {display}\n{output}".rstrip())
         self.returncode = returncode
         self.output = output
 
@@ -148,10 +148,10 @@ class Runner:
             if permanent or attempt == attempts:
                 raise CommandError(f"docker pull {image}", result.returncode, output)
             delay = self.pull_delays[attempt - 1]
-            last = output.splitlines()[-1] if output else "sem saida"
+            last = output.splitlines()[-1] if output else "no output"
             print(
-                f"[inguard] docker pull {image} falhou (tentativa {attempt}/{attempts}); "
-                f"nova tentativa em {delay:g}s: {last}",
+                f"[inguard] docker pull {image} failed (attempt {attempt}/{attempts}); "
+                f"retrying in {delay:g}s: {last}",
                 file=sys.stderr,
                 flush=True,
             )

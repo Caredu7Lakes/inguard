@@ -36,7 +36,7 @@ def squawk_binary() -> str:
             return str(candidate)
     found = shutil.which("squawk")
     if not found:
-        raise SquawkError("squawk nao encontrado; reinstale o inguard (dependencia squawk-cli)")
+        raise SquawkError("squawk not found; reinstall inguard (squawk-cli dependency)")
     return found
 
 
@@ -68,7 +68,7 @@ def parse_output(output: str, starts: list[int], kept: list[str]) -> list[Findin
     try:
         items = json.loads(output or "[]")
     except json.JSONDecodeError as exc:
-        raise SquawkError(f"saida do squawk nao e JSON: {output[:200]!r}") from exc
+        raise SquawkError(f"squawk output is not JSON: {output[:200]!r}") from exc
     grouped: dict[str, list[dict]] = defaultdict(list)
     for item in items:
         grouped[item.get("rule_name") or "squawk"].append(item)
@@ -79,8 +79,8 @@ def parse_output(output: str, starts: list[int], kept: list[str]) -> list[Findin
         example = " ".join(kept[idx].split())[:100] if kept else ""
         message = first.get("message") or ""
         help_text = first.get("help") or ""
-        detail = f"{message}. {help_text}".strip(". ") + f" (ocorrencias: {len(hits)}; ex.: `{example}`)"
-        findings.append(Finding(f"squawk:{rule}", "comandos do PR", detail, "squawk", level=WARN))
+        detail = f"{message}. {help_text}".strip(". ") + f" (occurrences: {len(hits)}; e.g. `{example}`)"
+        findings.append(Finding(f"squawk:{rule}", "PR statements", detail, "squawk", level=WARN))
     return findings
 
 
@@ -97,7 +97,7 @@ def run_squawk(
     if not kept:
         return []
     with tempfile.TemporaryDirectory(prefix="inguard-squawk-") as tmp:
-        sql_file = Path(tmp) / "migracoes_do_pr.sql"
+        sql_file = Path(tmp) / "pr_migrations.sql"
         sql_file.write_text(content, encoding="utf-8")
         args = [binary or squawk_binary(), "--reporter", "json"]
         args += [f"--exclude={rule}" for rule in exclude]
@@ -107,5 +107,5 @@ def run_squawk(
         args.append(str(sql_file))
         result = runner.run(args, check=False, capture=True)
     if result.returncode not in (0, 1):  # 1 = encontrou violacoes
-        raise SquawkError(f"squawk falhou ({result.returncode}): {result.stderr[:300]}")
+        raise SquawkError(f"squawk failed ({result.returncode}): {result.stderr[:300]}")
     return parse_output(result.stdout, starts, kept)

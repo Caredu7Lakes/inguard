@@ -1,4 +1,4 @@
-# Copie para .github/workflows/db-pr.yml no repositorio do projeto.
+# Copy to .github/workflows/db-pr.yml in your project's repository.
 name: db-pr
 
 on:
@@ -12,12 +12,12 @@ permissions:
 
 jobs:
   inguard:
-    uses: Caredu7Lakes/inguard/.github/workflows/db-pr.yml@v0.3.2
+    uses: Caredu7Lakes/inguard/.github/workflows/db-pr.yml@v0.3.3
     with:
       config: inguard.yml
-      inguard-ref: v0.3.2
+      inguard-ref: v0.3.3
       codeql-languages: python
-    secrets:   # so o que o workflow declara; segredo ausente chega vazio e a revisao por IA fica desligada
+    secrets:   # only what the workflow declares; a missing secret arrives empty and the AI review stays off
       INGUARD_LLM_BASE_URL: ${{ secrets.INGUARD_LLM_BASE_URL }}
       INGUARD_LLM_API_KEY: ${{ secrets.INGUARD_LLM_API_KEY }}
       INGUARD_LLM_MODEL: ${{ secrets.INGUARD_LLM_MODEL }}

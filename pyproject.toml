@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inguard"
-version = "0.3.2"
+version = "0.3.3"
 description = "Database migration guardrails for CI: ephemeral-database runs, effect-based lint, schema drift detection and optional AI review."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -34,10 +34,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Instala o inguard deste commit
+      - name: Install inguard from this commit
         run: python -m pip install -e .
-      - name: Lint por efeito com Docker real
+      - name: Effect-based lint with real Docker
         run: python e2e/run.py --engine "${{ matrix.engine }}" --tool "${{ matrix.tool }}" ${{ matrix.pinned && '--pinned' || '' }}
-      - name: Limpa containers
+      - name: Clean up containers
         if: always()
         run: docker rm -f inguard-db || true

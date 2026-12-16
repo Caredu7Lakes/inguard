@@ -129,14 +129,14 @@ def read_statements(db: SqlExecutor) -> list[str]:
             return parse_rows(extract_json(db.exec_sql(MYSQL_COLLECT)))
         return parse_rows(extract_json(decode_sqlserver_base64(db.exec_sql(SQLSERVER_COLLECT))))
     except (ValueError, KeyError, TypeError, IndexError) as exc:
-        raise TraceError(f"nao consegui ler o log de comandos do banco: {exc}") from exc
+        raise TraceError(f"could not read the database statement log: {exc}") from exc
 
 
 def _index(statements: list[str], tag: str) -> int:
     for i, stmt in enumerate(statements):
         if tag in stmt:
             return i
-    raise TraceError(f"marcador '{tag}' nao encontrado no log de comandos do banco")
+    raise TraceError(f"marker '{tag}' not found in the database statement log")
 
 
 def split_windows(statements: list[str], nonce: str) -> Windows:
@@ -166,4 +166,4 @@ def collect(
         except TraceError as exc:
             last = exc
             sleep(1)
-    raise last or TraceError("log de comandos vazio")
+    raise last or TraceError("statement log is empty")

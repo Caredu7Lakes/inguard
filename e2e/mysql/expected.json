@@ -1,10 +1,10 @@
 {
   "blocking": [
     "alter-type:inguard.cliente.idade",
-    "delete-sem-where:pedido",
+    "delete-without-where:pedido",
     "drop-column:inguard.cliente.legado",
     "rename-column:inguard.cliente.nome"
   ],
-  "warnings": ["alter-type-ampliacao:inguard.cliente.email"],
+  "warnings": ["alter-type-widening:inguard.cliente.email"],
   "squawk": false
 }

@@ -121,7 +121,7 @@ class EphemeralDatabase:
                 return
             if time.monotonic() >= deadline:
                 raise TimeoutError(
-                    f"banco {self.spec.name} nao ficou pronto em {self.timeout:.0f}s"
+                    f"{self.spec.name} database was not ready after {self.timeout:.0f}s"
                 )
             self.sleep(2)
 

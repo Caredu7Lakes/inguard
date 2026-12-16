@@ -71,7 +71,7 @@ def resolve_digest(runner: Runner, image: str) -> str:
         if "@" in entry and _normalize(entry.split("@", 1)[0]) == repo
     }
     if len(digests) != 1:
-        raise ResolveError(f"{image}: nao consegui um digest unico (RepoDigests: {out or 'vazio'})")
+        raise ResolveError(f"{image}: could not determine a single digest (RepoDigests: {out or 'empty'})")
     return digests.pop()
 
 

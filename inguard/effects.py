@@ -26,23 +26,23 @@ from inguard.snapshot import Column, Snapshot, Table
 logging.getLogger("sqlglot").setLevel(logging.ERROR)  # avisos de fallback poluem o CI
 
 DIALECTS = {"postgres": "postgres", "mysql": "mysql", "sqlserver": "tsql"}
-BLOCK, WARN, INFO = "bloqueia", "aviso", "info"
+BLOCK, WARN, INFO = "blocking", "warning", "info"
 
 RULES: dict[str, tuple[str, str]] = {
-    "drop-table": (BLOCK, "tabela removida: os dados dela se perdem"),
-    "drop-column": (BLOCK, "coluna removida: os dados dela se perdem"),
-    "rename-table": (BLOCK, "tabela renomeada: quebra a versao da aplicacao em execucao"),
-    "rename-column": (BLOCK, "coluna renomeada: quebra a versao da aplicacao em execucao"),
-    "alter-type": (BLOCK, "tipo alterado sem ser ampliacao: pode truncar ou falhar"),
-    "truncate": (BLOCK, "TRUNCATE em tabela existente"),
-    "delete-sem-where": (BLOCK, "DELETE sem WHERE"),
-    "update-sem-where": (BLOCK, "UPDATE sem WHERE"),
-    "alter-type-ampliacao": (WARN, "tipo ampliado (sem perda), pode reescrever a tabela"),
-    "recriacao-de-tabela": (WARN, "tabela recriada com o mesmo nome: confirme a copia dos dados"),
-    "set-not-null": (WARN, "coluna passou a NOT NULL: falha se houver NULL em producao"),
-    "add-not-null-sem-default": (WARN, "coluna NOT NULL sem DEFAULT em tabela existente: falha se houver linhas"),
-    "add-unique": (WARN, "indice/constraint UNIQUE novo em tabela existente: falha se houver duplicatas"),
-    "nao-analisado": (INFO, "comando que o parser nao estrutura (ex.: bloco DO, procedure)"),
+    "drop-table": (BLOCK, "table dropped: its data is lost"),
+    "drop-column": (BLOCK, "column dropped: its data is lost"),
+    "rename-table": (BLOCK, "table renamed: breaks the running version of the application"),
+    "rename-column": (BLOCK, "column renamed: breaks the running version of the application"),
+    "alter-type": (BLOCK, "type changed without widening: may truncate or fail"),
+    "truncate": (BLOCK, "TRUNCATE on an existing table"),
+    "delete-without-where": (BLOCK, "DELETE without WHERE"),
+    "update-without-where": (BLOCK, "UPDATE without WHERE"),
+    "alter-type-widening": (WARN, "type widened (no loss), may rewrite the table"),
+    "table-recreated": (WARN, "table recreated with the same name: confirm the data was copied"),
+    "set-not-null": (WARN, "column became NOT NULL: fails if production has NULLs"),
+    "add-not-null-without-default": (WARN, "NOT NULL column without DEFAULT on an existing table: fails if it has rows"),
+    "add-unique": (WARN, "new UNIQUE index/constraint on an existing table: fails if there are duplicates"),
+    "unparsed": (INFO, "statement the parser cannot structure (e.g. DO block, procedure)"),
 }
 
 # Comandos sem efeito de dados que nao precisam aparecer como "nao analisado"
@@ -195,14 +195,14 @@ def _classify_tree(
         if table is None or _is_temp(table, temp_names) or table.name.lower() in meta:
             return
         if tree.args.get("where") is None:
-            rule = "delete-sem-where" if isinstance(tree, exp.Delete) else "update-sem-where"
-            facts.findings.append(Finding(rule, _label(table), _snippet(stmt), "comando"))
+            rule = "delete-without-where" if isinstance(tree, exp.Delete) else "update-without-where"
+            facts.findings.append(Finding(rule, _label(table), _snippet(stmt), "statement"))
         return
 
     if isinstance(tree, exp.TruncateTable):
         for table in tree.expressions:
             if isinstance(table, exp.Table) and not _is_temp(table, temp_names) and table.name.lower() not in meta:
-                facts.findings.append(Finding("truncate", _label(table), _snippet(stmt), "comando"))
+                facts.findings.append(Finding("truncate", _label(table), _snippet(stmt), "statement"))
         return
 
     if isinstance(tree, exp.Drop) and (tree.args.get("kind") or "").upper() == "TABLE":
@@ -327,26 +327,26 @@ def _match_tables(before: Snapshot, after: Snapshot, facts: StatementFacts):
         b = by_id.get(a.ident) if a.ident else None
         if b is not None:
             if b.name != a.name:
-                findings.append(Finding("rename-table", a.name, f"{a.name} -> {b.name}", "catalogo"))
+                findings.append(Finding("rename-table", a.name, f"{a.name} -> {b.name}", "catalog"))
             pairs.append((a, b, True))
             continue
         renamed_to = facts.table_renames.get(bare(a.name))
         target = _find_by_bare(after, renamed_to) if renamed_to else None
         if target is not None and not a.ident:
-            findings.append(Finding("rename-table", a.name, f"{a.name} -> {target.name}", "catalogo"))
+            findings.append(Finding("rename-table", a.name, f"{a.name} -> {target.name}", "catalog"))
             pairs.append((a, target, False))
             continue
         same_name = after.tables.get(a.name)
         recreated = same_name is not None and (bool(a.ident) or bare(a.name) in facts.dropped_tables)
         if same_name is not None and recreated:
             findings.append(Finding(
-                "recriacao-de-tabela", a.name, "a tabela foi removida e criada de novo", "catalogo"
+                "table-recreated", a.name, "the table was dropped and created again", "catalog"
             ))
             pairs.append((a, same_name, False))
         elif same_name is not None:
             pairs.append((a, same_name, False))
         else:
-            findings.append(Finding("drop-table", a.name, f"{len(a.columns)} coluna(s)", "catalogo"))
+            findings.append(Finding("drop-table", a.name, f"{len(a.columns)} column(s)", "catalog"))
     return pairs, findings
 
 
@@ -365,21 +365,21 @@ def _compare_columns(a: Table, b: Table, by_id: bool, facts: StatementFacts) -> 
                 other = next((c for c in b.columns.values() if c.name.lower() == new_name), None)
         obj = f"{a.name}.{col.name}"
         if other is None:
-            findings.append(Finding("drop-column", obj, col.type, "catalogo"))
+            findings.append(Finding("drop-column", obj, col.type, "catalog"))
             continue
         matched.add(other.name)
         if other.name != col.name:
-            findings.append(Finding("rename-column", obj, f"{col.name} -> {other.name}", "catalogo"))
+            findings.append(Finding("rename-column", obj, f"{col.name} -> {other.name}", "catalog"))
         if other.type != col.type:
-            rule = "alter-type-ampliacao" if is_widening(col.type, other.type) else "alter-type"
-            findings.append(Finding(rule, obj, f"{col.type} -> {other.type}", "catalogo"))
+            rule = "alter-type-widening" if is_widening(col.type, other.type) else "alter-type"
+            findings.append(Finding(rule, obj, f"{col.type} -> {other.type}", "catalog"))
         if col.nullable and not other.nullable:
-            findings.append(Finding("set-not-null", obj, other.type, "catalogo"))
+            findings.append(Finding("set-not-null", obj, other.type, "catalog"))
     for col in b.columns.values():
         if col.name in matched:
             continue
         if not col.nullable and col.default is None and not col.identity:
-            findings.append(Finding("add-not-null-sem-default", f"{b.name}.{col.name}", col.type, "catalogo"))
+            findings.append(Finding("add-not-null-without-default", f"{b.name}.{col.name}", col.type, "catalog"))
     return findings
 
 
@@ -390,7 +390,7 @@ def diff_catalog(before: Snapshot, after: Snapshot, facts: StatementFacts) -> li
         old = {name for (table, name) in before.uniques if table == a.name}
         for (table, name), definition in after.uniques.items():
             if table == b.name and name not in old:
-                findings.append(Finding("add-unique", f"{b.name}.{name}", definition, "catalogo"))
+                findings.append(Finding("add-unique", f"{b.name}.{name}", definition, "catalog"))
     return findings
 
 
@@ -456,27 +456,27 @@ def _cell(text: str) -> str:
 
 
 def to_markdown(report: Report, extra: list[Finding] | None = None) -> str:
-    rows = ["### inguard lint (por efeito)", ""]
-    rows.append(f"Comandos novos executados pelas migracoes do PR: {report.statements}.")
+    rows = ["### inguard lint (effect-based)", ""]
+    rows.append(f"New statements executed by the PR's migrations: {report.statements}.")
     findings = report.findings + (extra or [])
     if not findings and not report.unparsed:
-        rows += ["", "Nenhum efeito destrutivo ou de risco encontrado."]
+        rows += ["", "No destructive or risky effect found."]
         return "\n".join(rows)
     if findings:
-        rows += ["", "| Nivel | Regra | Objeto | Detalhe | Fonte | Liberado |", "|---|---|---|---|---|---|"]
+        rows += ["", "| Level | Rule | Object | Detail | Source | Allowed |", "|---|---|---|---|---|---|"]
         for f in findings:
             rows.append(
                 f"| {f.level} | {f.rule} | `{_cell(f.obj)}` | {_cell(f.detail)} | {f.source} | "
-                f"{'sim' if f.allowed else 'nao'} |"
+                f"{'yes' if f.allowed else 'no'} |"
             )
     if report.unparsed:
-        rows += ["", "<details><summary>Comandos nao estruturados pelo parser (nao bloqueiam)</summary>", ""]
+        rows += ["", "<details><summary>Statements the parser could not structure (not blocking)</summary>", ""]
         rows += [f"- `{_cell(_snippet(s))}`" for s in report.unparsed]
         rows += ["", "</details>"]
     if report.blocking:
         rows += [
             "",
-            "Para aceitar conscientemente, registre em `lint.allow` do inguard.yml "
-            "(formato `regra:objeto`, aceita `*`).",
+            "To accept a finding deliberately, add it to `lint.allow` in inguard.yml "
+            "(format `rule:object`, `*` allowed).",
         ]
     return "\n".join(rows)

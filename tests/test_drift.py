@@ -37,11 +37,11 @@ def test_diff_detects_manual_change():
     diff = diff_schemas(["CREATE TABLE a();"], ["CREATE TABLE a();", "CREATE TABLE hotfix();"], "prod/db")
     assert "+CREATE TABLE hotfix();" in diff
     md = to_markdown(diff, "prod/db")
-    assert "diverge" in md and "```diff" in md
+    assert "differs from the schema" in md and "```diff" in md
 
 
 def test_no_drift_markdown():
-    assert "Sem drift" in to_markdown([], "prod/db")
+    assert "No drift" in to_markdown([], "prod/db")
 
 
 def test_dump_postgres_uses_engine_image_and_env_password(runner):

@@ -31,8 +31,6 @@ AI model for an advisory review on the pull request.
 Exit codes: `0` ok, `1` finding (lint, drift, test), `2` configuration error,
 `3` execution failure (Docker, network, tool).
 
-CLI messages and report text are currently in Portuguese.
-
 ## Architecture
 
 ```
@@ -82,11 +80,12 @@ Technical decisions:
 - **Rename vs. drop without guessing.** Postgres and SQL Server expose stable identifiers
   (oid/attnum, object_id/column_id): a rename keeps the id, drop+add creates a new one. On
   MySQL the rename comes from the log (`RENAME COLUMN`, `CHANGE`, `RENAME TABLE`).
-- **Levels** (as they appear in the report). `bloqueia` (blocking): dropping a table or
-  column, renames, type changes that are not widenings, TRUNCATE, DELETE/UPDATE without
-  WHERE. `aviso` (warning, depends on production data): SET NOT NULL, a NOT NULL column
-  without DEFAULT on an existing table, a new UNIQUE, type widening, a recreated table.
-  Deliberate acceptance goes in `lint.allow` (`rule:object`, with `*`).
+- **Levels and rules** (the IDs used in the report, the JSON and `lint.allow`).
+  `blocking`: `drop-table`, `drop-column`, `rename-table`, `rename-column`, `alter-type`
+  (not a widening), `truncate`, `delete-without-where`, `update-without-where`.
+  `warning` (depends on production data): `set-not-null`, `add-not-null-without-default`,
+  `add-unique`, `alter-type-widening`, `table-recreated`. Squawk findings are warnings
+  named `squawk:<rule>`. Deliberate acceptance goes in `lint.allow` (`rule:object`, with `*`).
 - **Squawk on Postgres.** The captured statements feed Squawk (lock and zero-downtime
   rules), including for ORMs that never produce `.sql` files. Findings are advisory.
 - **Advisory AI:** it comments on the PR and never blocks; the gates are deterministic.
@@ -164,6 +163,26 @@ This project was called **dbguard** up to 0.2.x; the repository is now `Caredu7L
 | `DBGUARD_TARGET_URL`, `DBGUARD_LLM_*` secrets | `INGUARD_TARGET_URL`, `INGUARD_LLM_*` | old names still work (with a warning); the new name wins. With explicit `secrets:`, map the old secret to the new name: `INGUARD_TARGET_URL: ${{ secrets.DBGUARD_TARGET_URL }}` |
 | `uses: Caredu7Lakes/dbguard/...` | `uses: Caredu7Lakes/inguard/...` | GitHub Actions does not follow renamed-repository redirects: change it now |
 | `dbguard-ref` / `dbguard-repo` inputs | `inguard-ref` / `inguard-repo` | new names only (from v0.3.0) |
+
+### Changed in 0.3.3: English messages and rule IDs
+
+CLI messages, `--help`, reports, the AI review prompt (default `review.language: en`)
+and the reusable workflows' check names are now in English. In the JSON report, `level`
+is `blocking` / `warning` / `info` (was `bloqueia` / `aviso`) and `source` is `catalog` /
+`statement` / `squawk` (was `catalogo` / `comando`). Rule IDs that were in Portuguese were
+renamed; the old IDs still work in `lint.allow` until 0.4.0, with a warning:
+
+| Old rule ID | New rule ID |
+|---|---|
+| `delete-sem-where` | `delete-without-where` |
+| `update-sem-where` | `update-without-where` |
+| `alter-type-ampliacao` | `alter-type-widening` |
+| `recriacao-de-tabela` | `table-recreated` |
+| `add-not-null-sem-default` | `add-not-null-without-default` |
+| `nao-analisado` | `unparsed` |
+
+The drift issue is now titled `inguard - schema drift`; an issue still open under the old
+title is not updated, so close it once the new one appears.
 
 ## Development
 

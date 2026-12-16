@@ -75,7 +75,7 @@ def test_mysql_drop_without_column_keyword_is_caught_by_catalog():
 
 def test_mysql_multi_table_delete_without_where_is_caught():
     r = run("mysql", EMPTY, EMPTY, ["DELETE t FROM pedidos t JOIN x ON x.id = t.id"])
-    assert rules(r) == {("delete-sem-where", "pedidos")}
+    assert rules(r) == {("delete-without-where", "pedidos")}
     assert r.blocking
 
 
@@ -109,7 +109,7 @@ def test_recreated_table_with_same_name_is_warning_not_drop():
     before = snap(table("dbo.t", "1", col("id", ident="1")))
     after = snap(table("dbo.t", "9", col("id", ident="1")))
     r = run("sqlserver", before, after, [])
-    assert rules(r) == {("recriacao-de-tabela", "dbo.t")}
+    assert rules(r) == {("table-recreated", "dbo.t")}
     assert r.blocking == []
 
 
@@ -132,7 +132,7 @@ def test_type_change_narrowing_blocks_and_widening_warns():
     after = snap(table("public.c", "1", col("a", "smallint", ident="1"), col("b", "character varying(100)", ident="2")))
     r = run("postgres", before, after, [])
     levels = {f.rule: f.level for f in r.findings}
-    assert levels == {"alter-type": BLOCK, "alter-type-ampliacao": WARN}
+    assert levels == {"alter-type": BLOCK, "alter-type-widening": WARN}
 
 
 def test_new_not_null_column_without_default_on_existing_table_warns():
@@ -145,7 +145,7 @@ def test_new_not_null_column_without_default_on_existing_table_warns():
             col("seq", "bigint", nullable=False, identity=True, ident="4"),
         )
     )
-    assert rules(run("postgres", before, after, [])) == {("add-not-null-sem-default", "public.c.cpf")}
+    assert rules(run("postgres", before, after, [])) == {("add-not-null-without-default", "public.c.cpf")}
 
 
 def test_new_table_is_not_a_finding():
@@ -202,7 +202,7 @@ def test_tool_meta_tables_are_ignored():
 
 def test_truncate_and_update_without_where():
     r = run("postgres", EMPTY, EMPTY, ["TRUNCATE public.pedido", "UPDATE pedido SET a = 1"])
-    assert rules(r) == {("truncate", "public.pedido"), ("update-sem-where", "pedido")}
+    assert rules(r) == {("truncate", "public.pedido"), ("update-without-where", "pedido")}
 
 
 def test_postgres_temp_table_created_in_same_run_is_ignored():
@@ -214,7 +214,7 @@ def test_sp_executesql_is_unwrapped():
     facts = classify_statements(
         "sqlserver", ["exec sp_executesql N'DELETE FROM dbo.t',N'@p0 int',@p0=1"], set()
     )
-    assert [(f.rule, f.obj) for f in facts.findings] == [("delete-sem-where", "dbo.t")]
+    assert [(f.rule, f.obj) for f in facts.findings] == [("delete-without-where", "dbo.t")]
 
 
 def test_do_block_is_reported_as_unparsed_without_blocking():
@@ -223,7 +223,7 @@ def test_do_block_is_reported_as_unparsed_without_blocking():
 
 
 def test_allow_list_marks_finding_and_unblocks():
-    findings = [Finding("drop-column", "public.c.legado", "", "catalogo")]
+    findings = [Finding("drop-column", "public.c.legado", "", "catalog")]
     allowed = apply_allow(findings, ("drop-column:public.c.*",))
     assert allowed[0].allowed
 
@@ -238,24 +238,24 @@ def test_report_blocking_respects_allow():
 def test_markdown_lists_findings_and_unparsed():
     before = snap(table("public.c", "1", col("legado", ident="1")))
     r = run("postgres", before, snap(table("public.c", "1")), ["DO $$ BEGIN END $$"])
-    md = to_markdown(r, [Finding("squawk:x", "comandos do PR", "msg | pipe", "squawk", level=WARN)])
+    md = to_markdown(r, [Finding("squawk:x", "PR statements", "msg | pipe", "squawk", level=WARN)])
     assert "drop-column" in md and "squawk:x" in md and "msg \\| pipe" in md
-    assert "nao estruturados" in md and "lint.allow" in md
+    assert "could not structure" in md and "lint.allow" in md
 
 
 def test_markdown_clean():
-    assert "Nenhum efeito" in to_markdown(run("postgres", EMPTY, EMPTY, []))
+    assert "No destructive or risky effect found." in to_markdown(run("postgres", EMPTY, EMPTY, []))
 
 
 def test_info_level_rule_exists():
-    assert Finding("nao-analisado", "x", "", "comando").level == INFO
+    assert Finding("unparsed", "x", "", "statement").level == INFO
 
 
 def test_to_dict_includes_extra_and_counts_blocking():
     before = snap(table("public.c", "1", col("legado", ident="1")))
     r = run("postgres", before, snap(table("public.c", "1")), ["DO $$ BEGIN END $$"])
-    data = to_dict(r, [Finding("squawk:x", "comandos do PR", "m", "squawk", level=WARN)])
+    data = to_dict(r, [Finding("squawk:x", "PR statements", "m", "squawk", level=WARN)])
     assert data["blocking"] == 1 and data["unparsed"] == ["DO $$ BEGIN END $$"]
     assert {(f["rule"], f["level"], f["source"]) for f in data["findings"]} == {
-        ("drop-column", BLOCK, "catalogo"), ("squawk:x", WARN, "squawk"),
+        ("drop-column", BLOCK, "catalog"), ("squawk:x", WARN, "squawk"),
     }

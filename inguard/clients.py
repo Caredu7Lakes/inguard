@@ -35,8 +35,8 @@ def mount_args(root: Path) -> list[str]:
         if mode & 0o005 != 0o005:
             _WARNED.add(path)
             print(
-                f"[inguard] aviso: {path} tem permissao {oct(mode)}; imagens que rodam sem root "
-                "(SQL Server, Liquibase) nao conseguem ler a pasta. Use chmod o+rx se o passo falhar.",
+                f"[inguard] warning: {path} has mode {oct(mode)}; images that run as non-root "
+                "(SQL Server, Liquibase) cannot read the folder. Use chmod o+rx if the step fails.",
                 file=sys.stderr,
             )
     return ["-v", f"{path}:/work"]

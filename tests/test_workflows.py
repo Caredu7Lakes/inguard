@@ -58,27 +58,27 @@ def test_e2e_matrix_covers_every_engine_and_tool():
         assert (ROOT / "e2e" / engine / "base.sql").is_file() and (ROOT / "e2e" / engine / "pr.sql").is_file()
 
 
-def _finding(rule, obj, level="bloqueia", source="catalogo"):
+def _finding(rule, obj, level="blocking", source="catalog"):
     return {"rule": rule, "obj": obj, "level": level, "source": source, "allowed": False}
 
 
 def test_e2e_check_accepts_exact_match():
     expected = {"blocking": ["drop-column:t.a"], "warnings": ["set-not-null:t.b"], "squawk": True}
     report = {"findings": [
-        _finding("drop-column", "t.a"), _finding("set-not-null", "t.b", "aviso"),
-        _finding("squawk:x", "comandos do PR", "aviso", "squawk"),
+        _finding("drop-column", "t.a"), _finding("set-not-null", "t.b", "warning"),
+        _finding("squawk:x", "PR statements", "warning", "squawk"),
     ]}
     assert _e2e().check(expected, 1, report) == []
 
 
 def test_e2e_check_reports_false_positive_negative_and_exit_code():
     expected = {"blocking": ["drop-column:t.a"], "warnings": [], "squawk": False}
-    report = {"findings": [_finding("truncate", "t"), _finding("squawk:x", "c", "aviso", "squawk")]}
+    report = {"findings": [_finding("truncate", "t"), _finding("squawk:x", "c", "warning", "squawk")]}
     errors = _e2e().check(expected, 0, report)
-    assert any("codigo de saida 0" in e for e in errors)
-    assert any("falso negativo (bloqueia): drop-column:t.a" in e for e in errors)
-    assert any("falso positivo (bloqueia): truncate:t" in e for e in errors)
-    assert any("squawk produziu" in e for e in errors)
+    assert any("exit code 0" in e for e in errors)
+    assert any("false negative (blocking): drop-column:t.a" in e for e in errors)
+    assert any("false positive (blocking): truncate:t" in e for e in errors)
+    assert any("squawk produced findings" in e for e in errors)
 
 
 def test_e2e_build_repo_creates_base_and_pr_branches(tmp_path):
@@ -263,3 +263,16 @@ def test_e2e_detects_docker_commands_without_digest():
         "$ docker run --rm flyway/flyway:10 migrate",
         "$ docker pull flyway/flyway:10",
     ]
+
+
+def test_e2e_check_reads_the_levels_and_sources_the_package_writes():
+    # o e2e compara strings do JSON; se effects mudar nivel ou fonte, isto quebra antes do CI com Docker
+    from inguard.effects import WARN, Finding, Report, to_dict
+
+    report = to_dict(Report(
+        [Finding("drop-column", "t.a", "", "catalog"), Finding("set-not-null", "t.b", "", "catalog"),
+         Finding("squawk:x", "PR statements", "", "squawk", level=WARN)],
+        [], 3,
+    ))
+    expected = {"blocking": ["drop-column:t.a"], "warnings": ["set-not-null:t.b"], "squawk": True}
+    assert _e2e().check(expected, 1, report) == []

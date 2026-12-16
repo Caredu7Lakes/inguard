@@ -20,7 +20,7 @@ def fake_post(captured):
 
 
 def test_disabled_without_settings():
-    assert "desativada" in review_diff("diff", "lint", environ={})
+    assert "AI review disabled" in review_diff("diff", "lint", environ={})
 
 
 def test_bearer_auth_and_payload():
@@ -43,13 +43,13 @@ def test_azure_api_key_header():
 def test_truncates_large_diff():
     captured = {}
     review_diff("a" * 50, "", max_chars=10, environ=ENV, post=fake_post(captured))
-    assert "[diff truncado]" in captured["body"]["messages"][1]["content"]
+    assert "[diff truncated]" in captured["body"]["messages"][1]["content"]
 
 
 def test_empty_diff_skips_call():
-    assert "Nenhuma migracao" in review_diff("  ", "", environ=ENV, post=lambda *a: pytest.fail())
+    assert "No migrations changed" in review_diff("  ", "", environ=ENV, post=lambda *a: pytest.fail())
 
 
 def test_unexpected_response():
-    with pytest.raises(RuntimeError, match="inesperada"):
+    with pytest.raises(RuntimeError, match="unexpected response"):
         review_diff("+x", "", environ=ENV, post=lambda *a: {"error": "x"})
