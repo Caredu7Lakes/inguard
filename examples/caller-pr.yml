@@ -12,10 +12,10 @@ permissions:
 
 jobs:
   inguard:
-    uses: Caredu7Lakes/inguard/.github/workflows/db-pr.yml@v0.3.1
+    uses: Caredu7Lakes/inguard/.github/workflows/db-pr.yml@v0.3.2
     with:
       config: inguard.yml
-      inguard-ref: v0.3.1
+      inguard-ref: v0.3.2
       codeql-languages: python
     secrets:   # so o que o workflow declara; segredo ausente chega vazio e a revisao por IA fica desligada
       INGUARD_LLM_BASE_URL: ${{ secrets.INGUARD_LLM_BASE_URL }}

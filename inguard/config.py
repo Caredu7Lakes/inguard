@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -14,6 +15,9 @@ from inguard.engines import SUPPORTED_ENGINES
 
 class ConfigError(ValueError):
     pass
+
+
+_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 @dataclass(frozen=True)
@@ -55,6 +59,8 @@ class Config:
     drift_ignore: tuple[str, ...] = ()
     review_language: str = "pt-BR"
     review_max_chars: int = 60000
+    image_digests: dict[str, str] = field(default_factory=dict)  # imagem -> sha256:...
+    require_digest: bool = False  # falha antes de rodar se alguma imagem usada nao tiver digest
 
 
 def make_step(
@@ -89,6 +95,26 @@ def make_step(
         env={k: str(v) for k, v in (raw.get("env") or {}).items()},
         args=tuple(str(a) for a in raw.get("args") or ()),
     )
+
+
+def parse_images(raw: object) -> tuple[dict[str, str], bool]:
+    """Secao `images`: digests por imagem (referencia exata usada pelo inguard) e require_digest."""
+    if raw is None:
+        return {}, False
+    if not isinstance(raw, dict) or set(raw) - {"digests", "require_digest"}:
+        raise ConfigError("images deve ser um mapa com 'digests' e/ou 'require_digest'")
+    require = raw.get("require_digest", False)
+    if not isinstance(require, bool):
+        raise ConfigError("images.require_digest deve ser true ou false")
+    digests = raw.get("digests") or {}
+    if not isinstance(digests, dict):
+        raise ConfigError("images.digests deve ser um mapa imagem: sha256:<64 hex>")
+    for image, digest in digests.items():
+        if not isinstance(image, str) or not image or any(c.isspace() for c in image) or "@" in image:
+            raise ConfigError(f"images.digests: chave invalida {image!r} (use a referencia sem digest, ex. postgres:15)")
+        if not isinstance(digest, str) or not _DIGEST.fullmatch(digest):
+            raise ConfigError(f"images.digests[{image}]: digest invalido {digest!r} (esperado sha256:<64 hex>)")
+    return dict(digests), require
 
 
 def parse_config(data: dict, root: Path) -> Config:
@@ -137,6 +163,7 @@ def parse_config(data: dict, root: Path) -> Config:
     image = data.get("engine_image")
     if image is not None and (not isinstance(image, str) or not image.strip() or any(c.isspace() for c in image)):
         raise ConfigError("engine_image deve ser uma referencia de imagem Docker, ex. pgvector/pgvector:pg16")
+    digests, require_digest = parse_images(data.get("images"))
     return Config(
         root=root,
         engine=engine,
@@ -153,6 +180,8 @@ def parse_config(data: dict, root: Path) -> Config:
         drift_ignore=tuple(drift.get("ignore") or ()),
         review_language=str(review.get("language") or "pt-BR"),
         review_max_chars=int(review.get("max_diff_chars") or 60000),
+        image_digests=digests,
+        require_digest=require_digest,
     )
 
 

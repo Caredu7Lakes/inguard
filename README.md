@@ -19,6 +19,7 @@ AI model for an advisory review on the pull request.
 | Command | What it does | Exit codes |
 |---|---|---|
 | `inguard tools` | Lists the catalog (built-in + custom) | 0 |
+| `inguard images [--resolve]` | Docker images the config uses and their digests; `--resolve` pulls them and prints the `images:` block | 0 / 1 / 3 |
 | `inguard migrate` | Applies the steps in `inguard.yml` to an ephemeral database | 0 / 3 |
 | `inguard migrate --tool flyway --engine postgres --path sql` | Ad-hoc tool: inguard fetches the package and runs it | 0 / 3 |
 | `inguard migrate --target-env DATABASE_URL` | Applies to a real database | 0 / 3 |
@@ -115,6 +116,33 @@ comment); Dependabot keeps those pins and the Python dependencies up to date, an
 Docker images are pulled before use with up to 4 attempts (5, 15 and 30 s pauses), so
 transient registry failures (e.g. 500/504 from auth.docker.io) don't break the pipeline;
 permanent errors (missing image or tag) fail immediately.
+
+### Pinning Docker images by digest
+
+A tag is mutable: `postgres:15` points to different content after every patch release.
+To make CI always run the same bytes, pin every image inguard uses (the ephemeral
+database, the engine clients such as `psql`/`pg_dump`, and containerized tools):
+
+```
+inguard images --resolve
+```
+
+It pulls each image and prints a block to paste into `inguard.yml`:
+
+```yaml
+images:
+  require_digest: true
+  digests:
+    "postgres:15": "sha256:..."
+    "flyway/flyway:10": "sha256:..."
+```
+
+inguard then runs `repository@sha256:...` instead of the tag. With
+`require_digest: true`, any image without a digest is a configuration error before any
+container starts. `inguard images` (without `--resolve`) lists each image and its pin and
+exits with 1 when `require_digest` is on and something is missing. Digests don't update
+themselves: run `--resolve` again to adopt new image releases, in a PR like any other
+change. A digest written directly in `engine_image` or a step's `image` is used as is.
 
 Known limitations: DML inside `DO` blocks, functions or procedures does not show up in the
 top-level statement log (the statement is listed as "unstructured", without blocking);

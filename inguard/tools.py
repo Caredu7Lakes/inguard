@@ -198,7 +198,7 @@ def apply_step(
         args += [*mount_args(root), "-w", ctx["workdir"]]
         for key in env:
             args += ["-e", key]
-        args += [step.image or tool.image, *command]
+        args += [runner.ensure_image(step.image or tool.image), *command]  # com digest, se houver
         runner.run(args, env=env)
         return
 

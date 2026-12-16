@@ -27,9 +27,11 @@ class FakeRunner(Runner):
     def __post_init__(self) -> None:
         self.verbose = False
 
-    def ensure_image(self, image: str) -> None:
+    def ensure_image(self, image: str) -> str:
         # o pull com novas tentativas e testado em test_runner.py; aqui so registra
-        self.images.append(image)
+        if image not in self.images:  # o Runner real confere cada imagem uma vez por execucao
+            self.images.append(image)
+        return self.pinned(image)
 
     def on(self, predicate: Callable[[list[str]], bool], result: Result) -> None:
         self.responses.append((predicate, result))
