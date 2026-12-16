@@ -4,13 +4,26 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inguard"
-version = "0.3.3"
+version = "0.3.4"
 description = "Database migration guardrails for CI: ephemeral-database runs, effect-based lint, schema drift detection and optional AI review."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 keywords = ["database-migrations", "schema-drift", "postgresql", "mysql", "sql-server", "ci-cd", "linting"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
 dependencies = ["PyYAML>=6.0", "sqlglot>=30.39,<31", "squawk-cli>=2.75,<3"]
 
 [project.urls]

@@ -12,10 +12,10 @@ permissions:
 
 jobs:
   inguard:
-    uses: Caredu7Lakes/inguard/.github/workflows/db-drift.yml@v0.3.3
+    uses: Caredu7Lakes/inguard/.github/workflows/db-drift.yml@v0.3.4
     with:
       config: inguard.yml
-      inguard-ref: v0.3.3
+      inguard-ref: v0.3.4
       # environment: production   # needs GitHub Pro/Team/Enterprise for a private repo; free for public repos
     secrets:   # only what the workflow declares
       INGUARD_TARGET_URL: ${{ secrets.INGUARD_TARGET_URL }}

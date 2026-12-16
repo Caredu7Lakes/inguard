@@ -1,6 +1,6 @@
 # inguard
 
-[English](README.md) | Portugues
+[English](https://github.com/Caredu7Lakes/inguard/blob/main/README.md) | Portugues
 
 Pipeline universal de banco de dados para qualquer projeto: aplica as migracoes num
 banco descartavel, roda os testes, mede o efeito real das migracoes do PR (e barra o que
@@ -13,6 +13,15 @@ revisao consultiva por IA no pull request.
   source) e `dacpac` (sqlpackage). Qualquer outra entra por `custom_tools`, sem codigo.
 - **Unico pre-requisito local:** Docker. Bancos, clientes (`psql`, `mysqldump`, `sqlcmd`)
   e as ferramentas em container vem das imagens oficiais.
+
+## Instalacao
+
+```
+pipx install inguard
+```
+
+(ou `pip install inguard`). Requer Python 3.11+ e Docker. As versoes sao publicadas pelo
+GitHub Actions com Trusted Publishing do PyPI e trazem atestados PEP 740.
 
 ## Comandos
 
