@@ -19,6 +19,7 @@ revisao consultiva por IA no pull request.
 | Comando | O que faz | Saida |
 |---|---|---|
 | `inguard tools` | Lista o catalogo (embutidas + customizadas) | 0 |
+| `inguard images [--resolve]` | Imagens Docker que a config usa e seus digests; `--resolve` faz o pull e imprime o bloco `images:` | 0 / 1 / 3 |
 | `inguard migrate` | Aplica os passos do `inguard.yml` num banco efemero | 0 / 3 |
 | `inguard migrate --tool flyway --engine postgres --path sql` | Ferramenta avulsa: o inguard traz o pacote e executa | 0 / 3 |
 | `inguard migrate --target-env DATABASE_URL` | Aplica num banco real | 0 / 3 |
@@ -112,6 +113,34 @@ e o `actionlint` (com `shellcheck`) valida todos os workflows no CI.
 Imagens Docker sao baixadas antes do uso com ate 4 tentativas (pausas de 5, 15 e 30 s),
 para que falhas passageiras do registro (ex.: 500/504 em auth.docker.io) nao derrubem o
 pipeline; erros permanentes (imagem ou tag inexistente) falham na hora.
+
+### Imagens Docker fixadas por digest
+
+Tag e mutavel: `postgres:15` aponta para outro conteudo a cada patch publicado. Para o
+CI rodar sempre os mesmos bytes, fixe toda imagem que o inguard usa (o banco efemero,
+os clientes do motor como `psql`/`pg_dump` e as ferramentas em container):
+
+```
+inguard images --resolve
+```
+
+Ele faz o pull de cada imagem e imprime um bloco para colar no `inguard.yml`:
+
+```yaml
+images:
+  require_digest: true
+  digests:
+    "postgres:15": "sha256:..."
+    "flyway/flyway:10": "sha256:..."
+```
+
+A partir dai o inguard roda `repositorio@sha256:...` no lugar da tag. Com
+`require_digest: true`, imagem sem digest e erro de configuracao antes de subir qualquer
+container. `inguard images` (sem `--resolve`) lista cada imagem e seu pin e sai com 1
+quando `require_digest` esta ligado e falta algum. Digests nao se atualizam sozinhos:
+rode `--resolve` de novo para adotar versoes novas das imagens, num PR como qualquer
+outra mudanca. Digest escrito direto no `engine_image` ou no `image` de um passo e usado
+como esta.
 
 Limitacoes conhecidas: DML dentro de blocos `DO`, funcoes ou procedures nao aparece no
 log de comandos de nivel superior (o comando e listado como "nao estruturado", sem

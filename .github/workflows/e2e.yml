@@ -2,6 +2,7 @@
 # efemeros de verdade (Postgres, MySQL, SQL Server) com duas ferramentas de migracao
 # (runtime builtin sql-scripts e Flyway em container). Cada combinacao compara o
 # relatorio com e2e/<motor>/expected.json: qualquer falso positivo ou negativo falha.
+# pinned=true repete tudo com as imagens fixadas por digest (images.require_digest).
 name: e2e
 
 on:
@@ -19,7 +20,7 @@ concurrency:
 
 jobs:
   lint:
-    name: lint ${{ matrix.engine }} / ${{ matrix.tool }}
+    name: lint ${{ matrix.engine }} / ${{ matrix.tool }}${{ matrix.pinned && ' / digest' || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -27,6 +28,7 @@ jobs:
       matrix:
         engine: [postgres, mysql, sqlserver]
         tool: [sql-scripts, flyway]
+        pinned: [false, true]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -35,7 +37,7 @@ jobs:
       - name: Instala o inguard deste commit
         run: python -m pip install -e .
       - name: Lint por efeito com Docker real
-        run: python e2e/run.py --engine "${{ matrix.engine }}" --tool "${{ matrix.tool }}"
+        run: python e2e/run.py --engine "${{ matrix.engine }}" --tool "${{ matrix.tool }}" ${{ matrix.pinned && '--pinned' || '' }}
       - name: Limpa containers
         if: always()
         run: docker rm -f inguard-db || true

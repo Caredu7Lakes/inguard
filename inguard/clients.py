@@ -78,8 +78,7 @@ def run_client(
         args += ["-e", key]  # valor vem do ambiente do processo: segredo fora da linha de comando
     if entrypoint:
         args += ["--entrypoint", entrypoint]
-    image = image_for(engine, version)
-    runner.ensure_image(image)
+    image = runner.ensure_image(image_for(engine, version))  # referencia com digest, se houver
     args += [image, *client_args]
     return runner.run(args, env=env, capture=capture)
 

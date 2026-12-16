@@ -131,12 +131,12 @@ class EphemeralDatabase:
         self._ensure_network()
         env = self._container_env()
         env_flags = [flag for key in env for flag in ("-e", key)]  # valores pelo ambiente
-        self.runner.ensure_image(self.image)
+        image = self.runner.ensure_image(self.image)  # referencia com digest, se houver
         self.runner.run(
             [
                 "docker", "run", "-d", "--name", self.name, "--network", NETWORK,
                 "-p", f"127.0.0.1::{self.spec.internal_port}",
-                *env_flags, self.image, *self.server_args,
+                *env_flags, image, *self.server_args,
             ],
             env=env,
         )

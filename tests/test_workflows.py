@@ -50,6 +50,7 @@ def test_e2e_matrix_covers_every_engine_and_tool():
     matrix = load(ROOT / ".github" / "workflows" / "e2e.yml")["jobs"]["lint"]["strategy"]["matrix"]
     assert set(matrix["engine"]) == set(e2e.ENGINES)
     assert set(matrix["tool"]) == set(e2e.LAYOUT)
+    assert matrix["pinned"] == [False, True]  # cada combinacao tambem roda com imagens por digest
     for engine in e2e.ENGINES:
         expected = json.loads((ROOT / "e2e" / engine / "expected.json").read_text(encoding="utf-8"))
         assert expected["blocking"] and "warnings" in expected
@@ -248,3 +249,17 @@ def test_ci_runs_actionlint_with_pinned_versions():
     runs = " ".join(s.get("run", "") for s in steps)
     assert re.search(r"actionlint-py==[\d.]+", runs) and re.search(r"shellcheck-py==[\d.]+", runs)
     assert "actionlint" in [s.get("run") for s in steps]
+
+
+def test_e2e_detects_docker_commands_without_digest():
+    log = "\n".join([
+        "$ docker network create inguard-net",
+        "$ docker pull postgres@sha256:" + "a" * 64,
+        "$ docker run -d --name inguard-db postgres@sha256:" + "a" * 64,
+        "$ docker run --rm flyway/flyway:10 migrate",
+        "$ docker pull flyway/flyway:10",
+    ])
+    assert _e2e().unpinned_docker_commands(log) == [
+        "$ docker run --rm flyway/flyway:10 migrate",
+        "$ docker pull flyway/flyway:10",
+    ]

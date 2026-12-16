@@ -23,6 +23,7 @@ from inguard.db import EphemeralDatabase
 from inguard.drift import diff_schemas, dump_schema, normalize
 from inguard.drift import to_markdown as drift_markdown
 from inguard.engines import Target, target_from_url
+from inguard.images import ResolveError, digests_block, images_for, missing_digests, resolve_digest
 from inguard.review import review_diff
 from inguard.runner import CommandError, Runner
 from inguard.squawk import SquawkError, run_squawk
@@ -119,6 +120,33 @@ def cmd_tools(args: argparse.Namespace, runner: Runner) -> int:
     return EXIT_OK
 
 
+def _use_image_pins(cfg: Config, runner: Runner) -> Config:
+    """Aplica images.digests ao Runner; com require_digest, falha antes de subir qualquer container."""
+    runner.image_digests = dict(cfg.image_digests)
+    runner.require_digest = cfg.require_digest
+    missing = missing_digests(cfg) if cfg.require_digest else []
+    if missing:
+        raise ConfigError(
+            "images.require_digest: imagens sem digest: " + ", ".join(missing)
+            + ". Rode `inguard images --resolve` e cole o bloco em images.digests"
+        )
+    return cfg
+
+
+def cmd_images(args: argparse.Namespace, runner: Runner) -> int:
+    cfg = load_config(args.config)
+    if not args.resolve:
+        for image in images_for(cfg):
+            pin = image.split("@", 1)[1] if "@sha256:" in image else cfg.image_digests.get(image, "(sem digest)")
+            print(f"{image}  {pin}")
+        return EXIT_FINDINGS if cfg.require_digest and missing_digests(cfg) else EXIT_OK
+    resolved = {
+        image: resolve_digest(runner, image) for image in images_for(cfg) if "@sha256:" not in image
+    }
+    print(digests_block(resolved), end="")
+    return EXIT_OK
+
+
 def _adhoc_config(args: argparse.Namespace) -> Config:
     base = load_config(args.config) if Path(args.config).is_file() else None
     engine = args.engine or (base.engine if base else None)
@@ -135,11 +163,13 @@ def _adhoc_config(args: argparse.Namespace) -> Config:
     return Config(
         root=root, engine=engine, engine_version=version, engine_image=None,
         steps=(step,), catalog=catalog,
+        image_digests=base.image_digests if base else {},
+        require_digest=base.require_digest if base else False,
     )
 
 
 def cmd_migrate(args: argparse.Namespace, runner: Runner) -> int:
-    cfg = _adhoc_config(args) if args.tool else load_config(args.config)
+    cfg = _use_image_pins(_adhoc_config(args) if args.tool else load_config(args.config), runner)
     if args.target_env:
         target = _target_from_env(args.target_env, runner)
         if target.engine != cfg.engine:
@@ -160,7 +190,7 @@ def cmd_migrate(args: argparse.Namespace, runner: Runner) -> int:
 
 
 def cmd_verify(args: argparse.Namespace, runner: Runner) -> int:
-    cfg = load_config(args.config)
+    cfg = _use_image_pins(load_config(args.config), runner)
     db = EphemeralDatabase(cfg.engine, cfg.engine_version, runner, image=cfg.engine_image)
     target = db.start()
     try:
@@ -178,7 +208,7 @@ def cmd_verify(args: argparse.Namespace, runner: Runner) -> int:
 
 def cmd_lint(args: argparse.Namespace, runner: Runner) -> int:
     """Aplica a base (fase A) e o PR (fase B) num banco efemero e analisa o efeito da fase B."""
-    cfg = load_config(args.config)
+    cfg = _use_image_pins(load_config(args.config), runner)
     meta = _meta_tables(cfg)
     nonce = secrets.token_hex(8)
     with _base_tree(runner, cfg.root, args.base) as base_root:
@@ -234,7 +264,7 @@ def cmd_lint(args: argparse.Namespace, runner: Runner) -> int:
 
 
 def cmd_drift(args: argparse.Namespace, runner: Runner) -> int:
-    cfg = load_config(args.config)
+    cfg = _use_image_pins(load_config(args.config), runner)
     target = _target_from_env(args.target_env, runner)
     if target.engine != cfg.engine:
         raise ConfigError(f"alvo e {target.engine}, mas a config usa {cfg.engine}")
@@ -285,6 +315,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("tools", help="lista as ferramentas de migracao disponiveis").set_defaults(func=cmd_tools)
 
+    im = sub.add_parser("images", help="imagens Docker usadas pela config e seus digests")
+    im.add_argument(
+        "--resolve", action="store_true",
+        help="faz o pull de cada imagem e imprime o bloco images: com os digests atuais",
+    )
+    im.set_defaults(func=cmd_images)
+
     m = sub.add_parser("migrate", help="aplica migracoes (banco efemero por padrao)")
     m.add_argument("--target-env", help="variavel com a URL do banco real a migrar")
     m.add_argument("--tool", help="executa uma ferramenta avulsa, sem os passos do inguard.yml")
@@ -330,6 +367,6 @@ def main(argv: list[str] | None = None) -> int:
     except (ConfigError, ToolError, ValueError, TimeoutError) as exc:
         print(f"[inguard] erro: {exc}", file=sys.stderr)
         return EXIT_ERROR
-    except (CommandError, trace.TraceError, snapshot.SnapshotError, SquawkError) as exc:
+    except (CommandError, trace.TraceError, snapshot.SnapshotError, SquawkError, ResolveError) as exc:
         print(f"[inguard] {exc}", file=sys.stderr)
         return EXIT_FAILED
