@@ -1,9 +1,9 @@
-# Exemplo: projeto Postgres com scripts SQL versionados seguidos de Alembic.
+# Example: a Postgres project with versioned SQL scripts followed by Alembic.
 engine: postgres          # postgres | mysql | sqlserver
-engine_version: "16"      # tag da imagem do motor; use a mesma major (ou maior) da producao
-# engine_image: pgvector/pgvector:pg16   # opcional: imagem derivada da oficial (pgvector, PostGIS...)
+engine_version: "16"      # engine image tag; use the same major as production (or newer)
+# engine_image: pgvector/pgvector:pg16   # optional: an image derived from the official one (pgvector, PostGIS...)
 
-migrations:               # passos aplicados em ordem
+migrations:               # steps applied in order
   - tool: sql-scripts
     path: database/migrations
   - tool: alembic
@@ -14,31 +14,31 @@ migrations:               # passos aplicados em ordem
     url_template: "postgresql+asyncpg://{user_q}:{password_q}@{host}:{port}/{database}{query}"
     options:
       env_var: DATABASE_URL
-    # args: ["-x", "tenant=a"]   # argumentos extras anexados ao comando da ferramenta
+    # args: ["-x", "tenant=a"]   # extra arguments appended to the tool command
 
-tests:                    # opcional: roda contra o banco efemero ja migrado
+tests:                    # optional: runs against the migrated ephemeral database
   command: python -m pytest -q
   workdir: backend
   env_var: DATABASE_URL
   url_template: "postgresql+asyncpg://{user_q}:{password_q}@{host}:{port}/{database}{query}"
 
 lint:
-  paths:                  # diff enviado a revisao por IA; padrao: os paths dos passos
+  paths:                  # diff sent to the AI review; default: the steps' paths
     - database/migrations
     - backend/alembic/versions
-  allow: []               # aceite consciente, revisavel no PR: ["drop-column:public.cliente.legado"]
-  ignore_tables: []       # tabelas de controle extras (as das ferramentas ja sao conhecidas)
-  squawk:                 # so Postgres; achados consultivos
+  allow: []               # deliberate acceptance, reviewable in the PR: ["drop-column:public.customer.legacy"]
+  ignore_tables: []       # extra control tables (the tools' own are already known)
+  squawk:                 # Postgres only; advisory findings
     enabled: true
-    exclude: []           # ex.: [prefer-robust-stmts]
+    exclude: []           # e.g. [prefer-robust-stmts]
 
 drift:
-  ignore: []              # regex de linhas a ignorar na comparacao
+  ignore: []              # regexes for lines to ignore in the comparison
 
 review:
-  language: pt-BR
+  language: en           # the AI answers in this language (e.g. pt-BR, es)
 
-# Ferramenta fora do catalogo? Declare aqui no mesmo formato do catalogo:
+# Tool not in the catalog? Declare it here, in the same format as the catalog:
 # custom_tools:
 #   knex:
 #     engines: [postgres, mysql]

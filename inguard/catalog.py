@@ -23,13 +23,13 @@ _MY = "mysql://{user_q}:{password_q}@{host}:{port}/{database}{query}"
 
 BUILTIN_TOOLS: dict[str, dict] = {
     "sql-scripts": {
-        "description": "Arquivos .sql aplicados em ordem natural pelo cliente nativo do motor.",
+        "description": ".sql files applied in natural order by the engine's native client.",
         "engines": ["postgres", "mysql", "sqlserver"],
         "runtime": "builtin",
         "default_path": "migrations",
     },
     "alembic": {
-        "description": "Alembic (SQLAlchemy). Roda `alembic upgrade head` no workdir do alembic.ini.",
+        "description": "Alembic (SQLAlchemy). Runs `alembic upgrade head` in the alembic.ini workdir.",
         "meta_tables": ["alembic_version"],
         "engines": ["postgres", "mysql", "sqlserver"],
         "runtime": "host",
@@ -49,7 +49,7 @@ BUILTIN_TOOLS: dict[str, dict] = {
         "options": {"env_var": "DATABASE_URL"},
     },
     "django": {
-        "description": "Django. Roda `python manage.py migrate`; o settings deve ler a URL da variavel.",
+        "description": "Django. Runs `python manage.py migrate`; settings must read the URL from the variable.",
         "meta_tables": ["django_migrations"],
         "engines": ["postgres", "mysql", "sqlserver"],
         "runtime": "host",
@@ -65,7 +65,7 @@ BUILTIN_TOOLS: dict[str, dict] = {
         "options": {"env_var": "DATABASE_URL"},
     },
     "prisma": {
-        "description": "Prisma Migrate (`prisma migrate deploy`); o schema.prisma le a URL da variavel.",
+        "description": "Prisma Migrate (`prisma migrate deploy`); schema.prisma reads the URL from the variable.",
         "meta_tables": ["_prisma_migrations"],
         "engines": ["postgres", "mysql", "sqlserver"],
         "runtime": "host",
@@ -104,7 +104,7 @@ BUILTIN_TOOLS: dict[str, dict] = {
         "default_path": "Migrations",
     },
     "flyway": {
-        "description": "Flyway (imagem oficial, drivers JDBC inclusos).",
+        "description": "Flyway (official image, JDBC drivers included).",
         "meta_tables": ["flyway_schema_history"],
         "engines": ["postgres", "mysql", "sqlserver"],
         "runtime": "docker",
@@ -116,7 +116,7 @@ BUILTIN_TOOLS: dict[str, dict] = {
         "default_path": "sql",
     },
     "liquibase": {
-        "description": "Liquibase 4.x (drivers inclusos; MySQL instalado em runtime).",
+        "description": "Liquibase 4.x (drivers included; MySQL driver installed at runtime).",
         "meta_tables": ["databasechangelog", "databasechangeloglock"],
         "engines": ["postgres", "mysql", "sqlserver"],
         "runtime": "docker",
@@ -130,7 +130,7 @@ BUILTIN_TOOLS: dict[str, dict] = {
         "options": {"changelog": "changelog.xml"},
     },
     "dbmate": {
-        "description": "dbmate (SQL puro com blocos migrate:up/down).",
+        "description": "dbmate (plain SQL with migrate:up/down blocks).",
         "meta_tables": ["schema_migrations"],
         "engines": ["postgres", "mysql"],
         "runtime": "docker",
@@ -156,7 +156,7 @@ BUILTIN_TOOLS: dict[str, dict] = {
         "default_path": "migrations",
     },
     "atlas": {
-        "description": "Atlas Community Edition (Apache 2.0): migrate apply em Postgres e MySQL.",
+        "description": "Atlas Community Edition (Apache 2.0): migrate apply on Postgres and MySQL.",
         "meta_tables": ["atlas_schema_revisions"],
         "engines": ["postgres", "mysql"],
         "runtime": "docker",
@@ -169,7 +169,7 @@ BUILTIN_TOOLS: dict[str, dict] = {
         "default_path": "migrations",
     },
     "dacpac": {
-        "description": "SQL Database Project: publica o .dacpac com sqlpackage.",
+        "description": "SQL Database Project: publishes the .dacpac with sqlpackage.",
         "meta_tables": ["__RefactorLog"],
         "engines": ["sqlserver"],
         "runtime": "host",
@@ -214,14 +214,14 @@ class ToolSpec:
     def from_dict(cls, name: str, data: dict) -> ToolSpec:
         runtime = data.get("runtime")
         if runtime not in RUNTIMES:
-            raise ValueError(f"ferramenta '{name}': runtime deve ser um de {RUNTIMES}")
+            raise ValueError(f"tool '{name}': runtime must be one of {RUNTIMES}")
         if runtime == "docker" and not data.get("image"):
-            raise ValueError(f"ferramenta '{name}': runtime docker exige 'image'")
+            raise ValueError(f"tool '{name}': the docker runtime requires 'image'")
         if runtime != "builtin" and not data.get("command"):
-            raise ValueError(f"ferramenta '{name}': informe 'command'")
+            raise ValueError(f"tool '{name}': 'command' is required")
         engines = tuple(data.get("engines") or ())
         if not engines:
-            raise ValueError(f"ferramenta '{name}': informe 'engines'")
+            raise ValueError(f"tool '{name}': 'engines' is required")
         return cls(
             name=name,
             description=data.get("description", ""),

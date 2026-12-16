@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 from inguard.catalog import ToolSpec, load_catalog
-from inguard.compat import CONFIG_NAME  # noqa: F401 - reexportado para a CLI
+from inguard.compat import CONFIG_NAME, translate_allow  # noqa: F401 - CONFIG_NAME reexportado para a CLI
 from inguard.engines import SUPPORTED_ENGINES
 
 
@@ -57,7 +57,7 @@ class Config:
     squawk_enabled: bool = True  # so Postgres
     squawk_exclude: tuple[str, ...] = ()
     drift_ignore: tuple[str, ...] = ()
-    review_language: str = "pt-BR"
+    review_language: str = "en"
     review_max_chars: int = 60000
     image_digests: dict[str, str] = field(default_factory=dict)  # imagem -> sha256:...
     require_digest: bool = False  # falha antes de rodar se alguma imagem usada nao tiver digest
@@ -68,18 +68,18 @@ def make_step(
 ) -> Step:
     tool_name = raw.get("tool")
     if not tool_name:
-        raise ConfigError(f"{where}: cada passo precisa de 'tool'")
+        raise ConfigError(f"{where}: every step needs 'tool'")
     if tool_name not in catalog:
         raise ConfigError(
-            f"{where}: ferramenta '{tool_name}' desconhecida. Disponiveis: "
+            f"{where}: unknown tool '{tool_name}'. Available: "
             + ", ".join(sorted(catalog))
-            + " (ou declare em custom_tools)"
+            + " (or declare it in custom_tools)"
         )
     tool = catalog[tool_name]
     if engine not in tool.engines:
         raise ConfigError(
-            f"{where}: '{tool_name}' nao suporta o motor '{engine}' "
-            f"(suporta: {', '.join(tool.engines)})"
+            f"{where}: '{tool_name}' does not support the '{engine}' engine "
+            f"(supported: {', '.join(tool.engines)})"
         )
     setup = raw.get("setup") or []
     if isinstance(setup, str):
@@ -102,27 +102,27 @@ def parse_images(raw: object) -> tuple[dict[str, str], bool]:
     if raw is None:
         return {}, False
     if not isinstance(raw, dict) or set(raw) - {"digests", "require_digest"}:
-        raise ConfigError("images deve ser um mapa com 'digests' e/ou 'require_digest'")
+        raise ConfigError("images must be a map with 'digests' and/or 'require_digest'")
     require = raw.get("require_digest", False)
     if not isinstance(require, bool):
-        raise ConfigError("images.require_digest deve ser true ou false")
+        raise ConfigError("images.require_digest must be true or false")
     digests = raw.get("digests") or {}
     if not isinstance(digests, dict):
-        raise ConfigError("images.digests deve ser um mapa imagem: sha256:<64 hex>")
+        raise ConfigError("images.digests must be a map of image: sha256:<64 hex>")
     for image, digest in digests.items():
         if not isinstance(image, str) or not image or any(c.isspace() for c in image) or "@" in image:
-            raise ConfigError(f"images.digests: chave invalida {image!r} (use a referencia sem digest, ex. postgres:15)")
+            raise ConfigError(f"images.digests: invalid key {image!r} (use the reference without a digest, e.g. postgres:15)")
         if not isinstance(digest, str) or not _DIGEST.fullmatch(digest):
-            raise ConfigError(f"images.digests[{image}]: digest invalido {digest!r} (esperado sha256:<64 hex>)")
+            raise ConfigError(f"images.digests[{image}]: invalid digest {digest!r} (expected sha256:<64 hex>)")
     return dict(digests), require
 
 
 def parse_config(data: dict, root: Path) -> Config:
     if not isinstance(data, dict):
-        raise ConfigError("inguard.yml deve ser um mapa YAML")
+        raise ConfigError("inguard.yml must be a YAML map")
     engine = data.get("engine")
     if engine not in SUPPORTED_ENGINES:
-        raise ConfigError(f"'engine' deve ser um de: {', '.join(SUPPORTED_ENGINES)}")
+        raise ConfigError(f"'engine' must be one of: {', '.join(SUPPORTED_ENGINES)}")
     try:
         catalog = load_catalog(data.get("custom_tools"))
     except ValueError as exc:
@@ -130,7 +130,7 @@ def parse_config(data: dict, root: Path) -> Config:
 
     raw_steps = data.get("migrations")
     if not raw_steps or not isinstance(raw_steps, list):
-        raise ConfigError("'migrations' deve ser uma lista com ao menos um passo")
+        raise ConfigError("'migrations' must be a list with at least one step")
     steps = tuple(
         make_step(catalog, engine, raw, where=f"migrations[{i}]")
         for i, raw in enumerate(raw_steps)
@@ -140,7 +140,7 @@ def parse_config(data: dict, root: Path) -> Config:
     if data.get("tests"):
         t = data["tests"]
         if not t.get("command"):
-            raise ConfigError("tests: informe 'command'")
+            raise ConfigError("tests: 'command' is required")
         tests = TestsConfig(
             command=str(t["command"]),
             workdir=str(t.get("workdir") or "."),
@@ -153,16 +153,16 @@ def parse_config(data: dict, root: Path) -> Config:
     lint_paths = tuple(lint.get("paths") or [s.path for s in steps])
     squawk = lint.get("squawk") or {}
     if not isinstance(squawk, dict):
-        raise ConfigError("lint.squawk deve ser um mapa (enabled, exclude)")
+        raise ConfigError("lint.squawk must be a map (enabled, exclude)")
     for key in ("allow", "ignore_tables"):
         if not isinstance(lint.get(key) or [], list):
-            raise ConfigError(f"lint.{key} deve ser uma lista")
+            raise ConfigError(f"lint.{key} must be a list")
     drift = data.get("drift") or {}
     review = data.get("review") or {}
     version = data.get("engine_version")
     image = data.get("engine_image")
     if image is not None and (not isinstance(image, str) or not image.strip() or any(c.isspace() for c in image)):
-        raise ConfigError("engine_image deve ser uma referencia de imagem Docker, ex. pgvector/pgvector:pg16")
+        raise ConfigError("engine_image must be a Docker image reference, e.g. pgvector/pgvector:pg16")
     digests, require_digest = parse_images(data.get("images"))
     return Config(
         root=root,
@@ -173,12 +173,12 @@ def parse_config(data: dict, root: Path) -> Config:
         catalog=catalog,
         tests=tests,
         lint_paths=lint_paths,
-        lint_allow=tuple(str(a) for a in lint.get("allow") or ()),
+        lint_allow=translate_allow(str(a) for a in lint.get("allow") or ()),
         lint_ignore_tables=tuple(str(t) for t in lint.get("ignore_tables") or ()),
         squawk_enabled=bool(squawk.get("enabled", True)),
         squawk_exclude=tuple(str(r) for r in squawk.get("exclude") or ()),
         drift_ignore=tuple(drift.get("ignore") or ()),
-        review_language=str(review.get("language") or "pt-BR"),
+        review_language=str(review.get("language") or "en"),
         review_max_chars=int(review.get("max_diff_chars") or 60000),
         image_digests=digests,
         require_digest=require_digest,
@@ -188,7 +188,7 @@ def parse_config(data: dict, root: Path) -> Config:
 def load_config(path: str | Path = CONFIG_NAME) -> Config:
     file = Path(path).resolve()
     if not file.is_file():
-        raise ConfigError(f"arquivo de configuracao nao encontrado: {file}")
+        raise ConfigError(f"config file not found: {file}")
     with file.open(encoding="utf-8-sig") as fh:  # tolera BOM gravado pelo PowerShell 5.1
         data = yaml.safe_load(fh) or {}
     return parse_config(data, file.parent)

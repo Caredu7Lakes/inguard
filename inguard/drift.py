@@ -95,19 +95,19 @@ def normalize(engine: str, text: str, ignore: tuple[str, ...] = ()) -> list[str]
 def diff_schemas(expected: list[str], actual: list[str], target_label: str) -> list[str]:
     return list(
         difflib.unified_diff(
-            expected, actual, fromfile="esperado (migracoes do repo)", tofile=target_label, lineterm=""
+            expected, actual, fromfile="expected (repository migrations)", tofile=target_label, lineterm=""
         )
     )
 
 
 def to_markdown(diff: list[str], target_label: str, limit: int = 300) -> str:
     if not diff:
-        return f"### inguard drift\nSem drift: `{target_label}` corresponde as migracoes do repositorio."
+        return f"### inguard drift\nNo drift: `{target_label}` matches the repository migrations."
     shown = diff[:limit]
-    more = f"\n... (+{len(diff) - limit} linhas)" if len(diff) > limit else ""
+    more = f"\n... (+{len(diff) - limit} lines)" if len(diff) > limit else ""
     return (
         "### inguard drift\n"
-        f"`{target_label}` diverge do schema produzido pelas migracoes do repositorio.\n\n"
-        "Linhas com `-` existem so no repo; com `+`, so no banco (mudanca manual ou hotfix).\n\n"
+        f"`{target_label}` differs from the schema produced by the repository migrations.\n\n"
+        "Lines with `-` exist only in the repository; lines with `+`, only in the database (manual change or hotfix).\n\n"
         "```diff\n" + "\n".join(shown) + more + "\n```"
     )

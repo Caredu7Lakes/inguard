@@ -38,13 +38,13 @@ def test_parse_multi_step_config():
 
 def test_unknown_tool_lists_options():
     data = {"engine": "postgres", "migrations": [{"tool": "nao-existe"}]}
-    with pytest.raises(ConfigError, match="desconhecida"):
+    with pytest.raises(ConfigError, match="unknown tool"):
         parse_config(data, Path("."))
 
 
 def test_tool_engine_mismatch():
     data = {"engine": "sqlserver", "migrations": [{"tool": "dbmate"}]}
-    with pytest.raises(ConfigError, match="nao suporta"):
+    with pytest.raises(ConfigError, match="does not support"):
         parse_config(data, Path("."))
 
 
@@ -86,7 +86,7 @@ def test_load_config_tolerates_bom(tmp_path):
 
 
 def test_missing_config_file(tmp_path):
-    with pytest.raises(ConfigError, match="nao encontrado"):
+    with pytest.raises(ConfigError, match="config file not found"):
         load_config(tmp_path / "inguard.yml")
 
 

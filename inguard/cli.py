@@ -48,7 +48,7 @@ def _write_report(path: str | None, content: str) -> None:
 def _target_from_env(var: str, runner: Runner) -> Target:
     url = compat.getenv(var, os.environ)
     if not url:
-        raise ConfigError(f"variavel de ambiente {var} vazia: informe a URL do banco alvo")
+        raise ConfigError(f"environment variable {var} is empty: set it to the target database URL")
     target = target_from_url(url)
     runner.add_secret(target.host_view.password)
     return target
@@ -91,7 +91,7 @@ def _apply_all(
     cfg: Config, target: Target, runner: Runner, steps: tuple[Step, ...], base_root: Path | None = None
 ) -> None:
     for i, step in enumerate(steps, 1):
-        print(f"[inguard] passo {i}/{len(steps)}: {step.tool.name} ({step.path})", file=sys.stderr)
+        print(f"[inguard] step {i}/{len(steps)}: {step.tool.name} ({step.path})", file=sys.stderr)
         apply_step(step, target, runner, cfg.root, cfg.engine_version, base_root=base_root)
 
 
@@ -127,8 +127,8 @@ def _use_image_pins(cfg: Config, runner: Runner) -> Config:
     missing = missing_digests(cfg) if cfg.require_digest else []
     if missing:
         raise ConfigError(
-            "images.require_digest: imagens sem digest: " + ", ".join(missing)
-            + ". Rode `inguard images --resolve` e cole o bloco em images.digests"
+            "images.require_digest: images without a digest: " + ", ".join(missing)
+            + ". Run `inguard images --resolve` and paste the block into images.digests"
         )
     return cfg
 
@@ -137,7 +137,7 @@ def cmd_images(args: argparse.Namespace, runner: Runner) -> int:
     cfg = load_config(args.config)
     if not args.resolve:
         for image in images_for(cfg):
-            pin = image.split("@", 1)[1] if "@sha256:" in image else cfg.image_digests.get(image, "(sem digest)")
+            pin = image.split("@", 1)[1] if "@sha256:" in image else cfg.image_digests.get(image, "(no digest)")
             print(f"{image}  {pin}")
         return EXIT_FINDINGS if cfg.require_digest and missing_digests(cfg) else EXIT_OK
     resolved = {
@@ -151,7 +151,7 @@ def _adhoc_config(args: argparse.Namespace) -> Config:
     base = load_config(args.config) if Path(args.config).is_file() else None
     engine = args.engine or (base.engine if base else None)
     if not engine:
-        raise ConfigError("sem inguard.yml: informe --engine")
+        raise ConfigError("no inguard.yml: pass --engine")
     catalog = base.catalog if base else load_catalog()
     step = make_step(
         catalog, engine,
@@ -173,17 +173,17 @@ def cmd_migrate(args: argparse.Namespace, runner: Runner) -> int:
     if args.target_env:
         target = _target_from_env(args.target_env, runner)
         if target.engine != cfg.engine:
-            raise ConfigError(f"alvo e {target.engine}, mas a config usa {cfg.engine}")
+            raise ConfigError(f"the target is {target.engine}, but the config uses {cfg.engine}")
         _apply_all(cfg, target, runner, cfg.steps)
         return EXIT_OK
     db = EphemeralDatabase(cfg.engine, cfg.engine_version, runner, image=cfg.engine_image)
     target = db.start()
     try:
         _apply_all(cfg, target, runner, cfg.steps)
-        print("[inguard] migracoes aplicadas no banco efemero com sucesso", file=sys.stderr)
+        print("[inguard] migrations applied to the ephemeral database successfully", file=sys.stderr)
     finally:
         if args.keep:
-            print(f"[inguard] banco mantido: {target.host_view.host}:{target.host_view.port}", file=sys.stderr)
+            print(f"[inguard] database kept running: {target.host_view.host}:{target.host_view.port}", file=sys.stderr)
         else:
             db.stop()
     return EXIT_OK
@@ -197,12 +197,12 @@ def cmd_verify(args: argparse.Namespace, runner: Runner) -> int:
         _apply_all(cfg, target, runner, cfg.steps)
         _run_tests(cfg, target, runner)
     except CommandError as exc:
-        print(f"[inguard] verificacao falhou: {exc}", file=sys.stderr)
+        print(f"[inguard] verification failed: {exc}", file=sys.stderr)
         return EXIT_FINDINGS
     finally:
         if not args.keep:
             db.stop()
-    print("[inguard] verificacao concluida: migracoes e testes ok", file=sys.stderr)
+    print("[inguard] verification complete: migrations and tests ok", file=sys.stderr)
     return EXIT_OK
 
 
@@ -225,19 +225,19 @@ def cmd_lint(args: argparse.Namespace, runner: Runner) -> int:
                     s for s in cfg.steps
                     if (base_root / s.path).exists() and (base_root / s.workdir).is_dir()
                 )
-                print("[inguard] fase A: estado da base", file=sys.stderr)
+                print("[inguard] phase A: base state", file=sys.stderr)
                 _apply_all(replace(cfg, root=base_root), target, runner, steps_a)
             db.exec_sql(trace.marker(nonce, "end-a"))
             before = snapshot.take(db)
             db.exec_sql(trace.marker(nonce, "begin-b"))
-            print("[inguard] fase B: migracoes do PR", file=sys.stderr)
+            print("[inguard] phase B: PR migrations", file=sys.stderr)
             _apply_all(cfg, target, runner, cfg.steps, base_root=base_root)
             db.exec_sql(trace.marker(nonce, "end-b"))
             after = snapshot.take(db)
             windows = trace.collect(db, nonce)
         finally:
             if args.keep:
-                print(f"[inguard] banco mantido: {target.host_view.host}:{target.host_view.port}", file=sys.stderr)
+                print(f"[inguard] database kept running: {target.host_view.host}:{target.host_view.port}", file=sys.stderr)
             else:
                 db.stop()
 
@@ -267,7 +267,7 @@ def cmd_drift(args: argparse.Namespace, runner: Runner) -> int:
     cfg = _use_image_pins(load_config(args.config), runner)
     target = _target_from_env(args.target_env, runner)
     if target.engine != cfg.engine:
-        raise ConfigError(f"alvo e {target.engine}, mas a config usa {cfg.engine}")
+        raise ConfigError(f"the target is {target.engine}, but the config uses {cfg.engine}")
     db = EphemeralDatabase(cfg.engine, cfg.engine_version, runner, image=cfg.engine_image)
     baseline = db.start()
     try:
@@ -294,7 +294,7 @@ def cmd_review(args: argparse.Namespace, runner: Runner) -> int:
     if args.lint_report and Path(args.lint_report).is_file():
         lint_md = Path(args.lint_report).read_text(encoding="utf-8")
     else:
-        lint_md = "(relatorio do lint nao informado)"
+        lint_md = "(no lint report provided)"
     content = review_diff(
         diff, lint_md, language=cfg.review_language, max_chars=cfg.review_max_chars
     )
@@ -304,55 +304,55 @@ def cmd_review(args: argparse.Namespace, runner: Runner) -> int:
 
 # ------------------------------------------------------------------------ parser
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="inguard", description="Pipeline universal de banco de dados.")
+    p = argparse.ArgumentParser(prog="inguard", description="Database migration guardrails for CI.")
     p.add_argument("--version", action="version", version=f"inguard {__version__}")
     p.add_argument(
         "-c", "--config", default=None,
-        help=f"caminho da config (padrao: {CONFIG_NAME}; aceita dbguard.yml ate a {compat.REMOVAL})",
+        help=f"config path (default: {CONFIG_NAME}; dbguard.yml is accepted until {compat.REMOVAL})",
     )
-    p.add_argument("-q", "--quiet", action="store_true", help="nao ecoa os comandos executados")
+    p.add_argument("-q", "--quiet", action="store_true", help="do not echo the commands being run")
     sub = p.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("tools", help="lista as ferramentas de migracao disponiveis").set_defaults(func=cmd_tools)
+    sub.add_parser("tools", help="list the available migration tools").set_defaults(func=cmd_tools)
 
-    im = sub.add_parser("images", help="imagens Docker usadas pela config e seus digests")
+    im = sub.add_parser("images", help="Docker images used by the config and their digests")
     im.add_argument(
         "--resolve", action="store_true",
-        help="faz o pull de cada imagem e imprime o bloco images: com os digests atuais",
+        help="pull each image and print the images: block with the current digests",
     )
     im.set_defaults(func=cmd_images)
 
-    m = sub.add_parser("migrate", help="aplica migracoes (banco efemero por padrao)")
-    m.add_argument("--target-env", help="variavel com a URL do banco real a migrar")
-    m.add_argument("--tool", help="executa uma ferramenta avulsa, sem os passos do inguard.yml")
-    m.add_argument("--path", help="diretorio/arquivo das migracoes da ferramenta avulsa")
-    m.add_argument("--workdir", default=".", help="diretorio de trabalho da ferramenta avulsa")
+    m = sub.add_parser("migrate", help="apply migrations (to an ephemeral database by default)")
+    m.add_argument("--target-env", help="environment variable with the URL of the real database to migrate")
+    m.add_argument("--tool", help="run a single tool ad hoc, without the steps in inguard.yml")
+    m.add_argument("--path", help="migrations directory/file for the ad-hoc tool")
+    m.add_argument("--workdir", default=".", help="working directory for the ad-hoc tool")
     m.add_argument("--engine", choices=["postgres", "mysql", "sqlserver"])
-    m.add_argument("--engine-version", help="tag da imagem do motor (ex.: 16, 8.4, 2022-latest)")
-    m.add_argument("--keep", action="store_true", help="mantem o banco efemero no ar")
+    m.add_argument("--engine-version", help="engine image tag (e.g. 16, 8.4, 2022-latest)")
+    m.add_argument("--keep", action="store_true", help="keep the ephemeral database running")
     m.set_defaults(func=cmd_migrate)
 
-    v = sub.add_parser("verify", help="banco efemero + migracoes + testes")
+    v = sub.add_parser("verify", help="ephemeral database + migrations + tests")
     v.add_argument("--keep", action="store_true")
     v.set_defaults(func=cmd_verify)
 
-    lt = sub.add_parser("lint", help="efeito das migracoes do PR, medido num banco efemero")
+    lt = sub.add_parser("lint", help="effect of the PR's migrations, measured on an ephemeral database")
     lt.add_argument(
-        "--base", help="ref git do estado atual (ex.: origin/main); sem ela, parte do banco vazio"
+        "--base", help="git ref of the current state (e.g. origin/main); without it, starts from an empty database"
     )
-    lt.add_argument("--report", help="grava o relatorio Markdown neste arquivo")
-    lt.add_argument("--json-report", help="grava o relatorio estruturado (JSON) neste arquivo")
-    lt.add_argument("--keep", action="store_true", help="mantem o banco efemero no ar")
+    lt.add_argument("--report", help="write the Markdown report to this file")
+    lt.add_argument("--json-report", help="write the structured (JSON) report to this file")
+    lt.add_argument("--keep", action="store_true", help="keep the ephemeral database running")
     lt.set_defaults(func=cmd_lint)
 
-    d = sub.add_parser("drift", help="compara o banco real com o schema das migracoes")
+    d = sub.add_parser("drift", help="compare the real database with the schema the migrations produce")
     d.add_argument("--target-env", default="INGUARD_TARGET_URL")
     d.add_argument("--report")
     d.set_defaults(func=cmd_drift)
 
-    r = sub.add_parser("review", help="revisao consultiva das migracoes por IA")
+    r = sub.add_parser("review", help="advisory AI review of the migrations")
     r.add_argument("--base", required=True)
-    r.add_argument("--lint-report", help="relatorio do `inguard lint` para dar contexto a IA")
+    r.add_argument("--lint-report", help="`inguard lint` report, given to the AI as context")
     r.add_argument("--report")
     r.set_defaults(func=cmd_review)
     return p
@@ -365,7 +365,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.func(args, runner)
     except (ConfigError, ToolError, ValueError, TimeoutError) as exc:
-        print(f"[inguard] erro: {exc}", file=sys.stderr)
+        print(f"[inguard] error: {exc}", file=sys.stderr)
         return EXIT_ERROR
     except (CommandError, trace.TraceError, snapshot.SnapshotError, SquawkError, ResolveError) as exc:
         print(f"[inguard] {exc}", file=sys.stderr)

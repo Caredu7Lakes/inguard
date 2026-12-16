@@ -80,10 +80,12 @@ Decisoes tecnicas:
 - **Rename vs drop sem adivinhar.** Postgres e SQL Server expoem identificadores estaveis
   (oid/attnum, object_id/column_id): rename mantem o id, drop+add gera outro. No MySQL o
   rename vem do log (`RENAME COLUMN`, `CHANGE`, `RENAME TABLE`).
-- **Niveis.** `bloqueia`: drop de tabela/coluna, rename, tipo que nao e ampliacao,
-  TRUNCATE, DELETE/UPDATE sem WHERE. `aviso` (depende dos dados de producao):
-  SET NOT NULL, coluna NOT NULL sem DEFAULT em tabela existente, UNIQUE novo, ampliacao
-  de tipo, tabela recriada. Aceite consciente em `lint.allow` (`regra:objeto`, com `*`).
+- **Niveis e regras** (os ids usados no relatorio, no JSON e no `lint.allow`).
+  `blocking`: `drop-table`, `drop-column`, `rename-table`, `rename-column`, `alter-type`
+  (que nao e ampliacao), `truncate`, `delete-without-where`, `update-without-where`.
+  `warning` (depende dos dados de producao): `set-not-null`, `add-not-null-without-default`,
+  `add-unique`, `alter-type-widening`, `table-recreated`. Achados do Squawk sao `warning`
+  com o nome `squawk:<regra>`. Aceite consciente em `lint.allow` (`regra:objeto`, com `*`).
 - **Squawk no Postgres.** Os comandos capturados alimentam o Squawk (regras de lock e
   zero-downtime), inclusive para ORMs que nao geram `.sql`. Achados consultivos.
 - **IA consultiva:** comenta o PR, nunca bloqueia; os portoes sao deterministicos.
@@ -162,6 +164,27 @@ O projeto se chamava **dbguard** ate a 0.2.x; o repositorio agora e `Caredu7Lake
 | segredos `DBGUARD_TARGET_URL`, `DBGUARD_LLM_*` | `INGUARD_TARGET_URL`, `INGUARD_LLM_*` | os nomes antigos ainda valem (com aviso); o novo tem precedencia. Com `secrets:` explicito, mapeie o antigo para o nome novo: `INGUARD_TARGET_URL: ${{ secrets.DBGUARD_TARGET_URL }}` |
 | `uses: Caredu7Lakes/dbguard/...` | `uses: Caredu7Lakes/inguard/...` | o GitHub Actions nao segue redirect de repo renomeado: troque ja |
 | inputs `dbguard-ref` / `dbguard-repo` | `inguard-ref` / `inguard-repo` | so os novos (a partir da v0.3.0) |
+
+### Mudou na 0.3.3: mensagens e ids de regra em ingles
+
+Mensagens da CLI, `--help`, relatorios, o prompt da revisao por IA (padrao
+`review.language: en`; para respostas em portugues, use `pt-BR`) e os nomes dos checks
+dos workflows reutilizaveis agora sao em ingles. No JSON, `level` e `blocking` /
+`warning` / `info` (era `bloqueia` / `aviso`) e `source` e `catalog` / `statement` /
+`squawk` (era `catalogo` / `comando`). Os ids de regra que estavam em portugues mudaram;
+os antigos continuam valendo no `lint.allow` ate a 0.4.0, com aviso:
+
+| Id antigo | Id novo |
+|---|---|
+| `delete-sem-where` | `delete-without-where` |
+| `update-sem-where` | `update-without-where` |
+| `alter-type-ampliacao` | `alter-type-widening` |
+| `recriacao-de-tabela` | `table-recreated` |
+| `add-not-null-sem-default` | `add-not-null-without-default` |
+| `nao-analisado` | `unparsed` |
+
+A issue de drift agora se chama `inguard - schema drift`; uma issue ainda aberta com o
+titulo antigo nao e atualizada, entao feche-a quando a nova aparecer.
 
 ## Desenvolvimento
 

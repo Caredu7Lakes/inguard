@@ -1,9 +1,9 @@
-# Copie para .github/workflows/db-drift.yml no repositorio do projeto.
+# Copy to .github/workflows/db-drift.yml in your project's repository.
 name: db-drift
 
 on:
   schedule:
-    - cron: "17 9 * * *"   # diario, 06:17 em Sao Paulo (cron do GitHub e UTC)
+    - cron: "17 9 * * *"   # daily at 09:17 UTC (GitHub cron runs in UTC)
   workflow_dispatch:
 
 permissions:
@@ -12,10 +12,10 @@ permissions:
 
 jobs:
   inguard:
-    uses: Caredu7Lakes/inguard/.github/workflows/db-drift.yml@v0.3.2
+    uses: Caredu7Lakes/inguard/.github/workflows/db-drift.yml@v0.3.3
     with:
       config: inguard.yml
-      inguard-ref: v0.3.2
-      # environment: production   # so com GitHub Pro/Team/Enterprise (repo privado) ou repo publico
-    secrets:   # so o que o workflow declara
+      inguard-ref: v0.3.3
+      # environment: production   # needs GitHub Pro/Team/Enterprise for a private repo; free for public repos
+    secrets:   # only what the workflow declares
       INGUARD_TARGET_URL: ${{ secrets.INGUARD_TARGET_URL }}

@@ -12,7 +12,7 @@ on:
         type: string
         default: inguard.yml
       environment:
-        description: Environment com o segredo INGUARD_TARGET_URL; vazio usa o segredo do repositorio
+        description: Environment holding the INGUARD_TARGET_URL secret; empty uses the repository secret
         type: string
         default: ""
       python-version:
@@ -22,22 +22,22 @@ on:
         type: string
         default: Caredu7Lakes/inguard
       inguard-ref:
-        description: Tag ou SHA do inguard a instalar; use o mesmo ref do `uses:` (ex. v0.3.1)
+        description: inguard tag or SHA to install; use the same ref as `uses:` (e.g. v0.3.3)
         type: string
         required: true
     secrets:
       INGUARD_TARGET_URL:
-        description: URL do banco de producao (usuario somente leitura)
+        description: Production database URL (read-only user)
         required: false
       DBGUARD_TARGET_URL:
-        description: Nome antigo de INGUARD_TARGET_URL, aceito ate a 0.4.0
+        description: Old name of INGUARD_TARGET_URL, accepted until 0.4.0
         required: false
 
 # Dois jobs com os mesmos passos (ancora YAML) e condicoes complementares: um deles
 # roda e o outro aparece como ignorado. `environment` so existe no segundo.
 jobs:
   drift:
-    name: Drift de schema
+    name: Schema drift
     if: inputs.environment == ''
     runs-on: ubuntu-latest
     permissions: &permissions
@@ -50,14 +50,14 @@ jobs:
           python-version: ${{ inputs.python-version }}
       - name: Instala o inguard
         run: pip install "git+https://github.com/${{ inputs.inguard-repo }}@${{ inputs.inguard-ref }}"
-      - name: Compara o banco com as migracoes
+      - name: Compare the database with the migrations
         id: drift
         env:
           # DBGUARD_TARGET_URL: nome antigo do segredo, aceito ate a 0.4.0
           INGUARD_TARGET_URL: ${{ secrets.INGUARD_TARGET_URL || secrets.DBGUARD_TARGET_URL }}
         run: |
           if [ -z "$INGUARD_TARGET_URL" ]; then
-            echo "::error::segredo INGUARD_TARGET_URL ausente (repositorio ou environment; DBGUARD_TARGET_URL tambem serve ate a 0.4.0)"
+            echo "::error::INGUARD_TARGET_URL secret is missing (repository or environment; DBGUARD_TARGET_URL also works until 0.4.0)"
             exit 2
           fi
           set +e
@@ -66,22 +66,22 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           cat drift.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           if [ "$code" -gt 1 ]; then exit "$code"; fi
-      - name: Abre ou atualiza a issue de drift
+      - name: Open or update the drift issue
         if: steps.drift.outputs.code == '1'
         env:
           GH_TOKEN: ${{ github.token }}
-          TITULO: inguard - drift de schema${{ inputs.environment != '' && format(' em {0}', inputs.environment) || '' }}
+          TITLE: inguard - schema drift${{ inputs.environment != '' && format(' in {0}', inputs.environment) || '' }}
         run: |
-          num=$(gh issue list --state open --search "\"$TITULO\" in:title" --json number -q '.[0].number')
+          num=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number -q '.[0].number')
           if [ -n "$num" ]; then
             gh issue comment "$num" --body-file drift.md
           else
-            gh issue create --title "$TITULO" --body-file drift.md
+            gh issue create --title "$TITLE" --body-file drift.md
           fi
           exit 1
 
   drift-env:
-    name: Drift de schema (environment)
+    name: Schema drift (environment)
     if: inputs.environment != ''
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}

@@ -101,7 +101,7 @@ def test_lint_clean(tmp_path, fake):
     fake["phases"]["change"] = ["CREATE TABLE a(id int)"]
     code = main(["-q", "-c", cfg, "lint", "--report", str(tmp_path / "r.md")])
     assert code == EXIT_OK
-    assert "Nenhum efeito" in (tmp_path / "r.md").read_text(encoding="utf-8")
+    assert "No destructive or risky effect found." in (tmp_path / "r.md").read_text(encoding="utf-8")
     db = FakeDb.instances[-1]
     assert db.server_args == trace.SERVER_ARGS["postgres"] and db.stopped
 
@@ -120,7 +120,7 @@ def test_lint_blocks_effect_from_catalog(tmp_path, fake):
 
 
 def test_lint_allow_unblocks(tmp_path, fake):
-    cfg = write_repo(tmp_path, "lint:\n  allow: ['delete-sem-where:pedido']\n")
+    cfg = write_repo(tmp_path, "lint:\n  allow: ['delete-without-where:pedido']\n")
     fake["phases"]["change"] = ["DELETE FROM pedido"]
     assert main(["-q", "-c", cfg, "lint"]) == EXIT_OK
 
@@ -196,7 +196,7 @@ def test_review_reads_lint_report(tmp_path, monkeypatch):
     (repo / "lint.md").write_text("### inguard lint", encoding="utf-8")
     out = repo / "review.md"
     code = main(["-q", "-c", cfg, "review", "--base", "main", "--lint-report", str(repo / "lint.md"), "--report", str(out)])
-    assert code == EXIT_OK and "desativada" in out.read_text(encoding="utf-8")
+    assert code == EXIT_OK and "AI review disabled" in out.read_text(encoding="utf-8")
 
 
 def test_pg_version_from_image_tag():
@@ -243,7 +243,7 @@ def test_lint_writes_json_report(tmp_path, fake):
     assert main(["-q", "-c", cfg, "lint", "--json-report", str(out)]) == EXIT_FINDINGS
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["blocking"] == 1
-    assert data["findings"][0]["rule"] == "delete-sem-where" and data["findings"][0]["obj"] == "pedido"
+    assert data["findings"][0]["rule"] == "delete-without-where" and data["findings"][0]["obj"] == "pedido"
 
 
 def test_lint_passes_engine_image_to_ephemeral_database(tmp_path, fake, monkeypatch):

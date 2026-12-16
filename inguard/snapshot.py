@@ -165,7 +165,7 @@ def extract_json(output: str) -> object:
     """Le o primeiro valor JSON da saida do cliente (ignora linhas antes dele)."""
     starts = [i for i in (output.find("{"), output.find("[")) if i >= 0]
     if not starts:
-        raise ValueError(f"saida sem JSON: {output[:200]!r}")
+        raise ValueError(f"output without JSON: {output[:200]!r}")
     value, _ = json.JSONDecoder().raw_decode(output[min(starts):])
     return value
 
@@ -203,10 +203,10 @@ def parse_output(engine: str, output: str) -> Snapshot:
         text = decode_sqlserver_base64(output) if engine == "sqlserver" else output
         data = extract_json(text)
         if not isinstance(data, dict):
-            raise ValueError("fotografia do catalogo nao e um objeto JSON")
+            raise ValueError("catalog snapshot is not a JSON object")
         return parse_snapshot(data)
     except (ValueError, KeyError, TypeError) as exc:
-        raise SnapshotError(f"nao consegui ler o catalogo do banco: {exc}") from exc
+        raise SnapshotError(f"could not read the database catalog: {exc}") from exc
 
 
 def take(db) -> Snapshot:

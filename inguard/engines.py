@@ -60,7 +60,7 @@ def get_engine(name: str) -> EngineSpec:
         return ENGINES[name]
     except KeyError:
         raise ValueError(
-            f"motor '{name}' nao suportado; use um de: {', '.join(SUPPORTED_ENGINES)}"
+            f"unsupported engine '{name}'; use one of: {', '.join(SUPPORTED_ENGINES)}"
         ) from None
 
 
@@ -74,7 +74,7 @@ def engine_from_scheme(scheme: str) -> str:
     for spec in ENGINES.values():
         if base in spec.url_schemes:
             return spec.name
-    raise ValueError(f"esquema de URL '{scheme}' nao reconhecido")
+    raise ValueError(f"unrecognized URL scheme '{scheme}'")
 
 
 def parse_url(url: str) -> tuple[str, Connection]:
@@ -85,13 +85,13 @@ def parse_url(url: str) -> tuple[str, Connection]:
     """
     parts = urlsplit(url)
     if not parts.scheme or not parts.hostname:
-        raise ValueError("URL de banco invalida: informe esquema, host e banco")
+        raise ValueError("invalid database URL: it needs a scheme, host and database")
     engine = engine_from_scheme(parts.scheme)
     spec = get_engine(engine)
     query = dict(parse_qsl(parts.query, keep_blank_values=True))
     database = unquote(parts.path.lstrip("/")) or query.pop("database", "")
     if not database:
-        raise ValueError("URL de banco sem nome do banco (path ou ?database=)")
+        raise ValueError("database URL without a database name (path or ?database=)")
     conn = Connection(
         host=parts.hostname,
         port=parts.port or spec.internal_port,

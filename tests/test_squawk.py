@@ -29,8 +29,8 @@ def test_parse_output_groups_by_rule_and_points_to_statement():
     findings = {f.rule: f for f in parse_output(out, [0, 2], kept)}
     assert set(findings) == {"squawk:ban-drop-column", "squawk:prefer-bigint-over-int", "squawk:prefer-robust-stmts"}
     assert "ALTER TABLE a DROP COLUMN x" in findings["squawk:ban-drop-column"].detail
-    assert "ocorrencias: 2" in findings["squawk:prefer-robust-stmts"].detail
-    assert all(f.level == "aviso" and f.source == "squawk" for f in findings.values())
+    assert "occurrences: 2" in findings["squawk:prefer-robust-stmts"].detail
+    assert all(f.level == "warning" and f.source == "squawk" for f in findings.values())
 
 
 def test_parse_output_rejects_non_json():

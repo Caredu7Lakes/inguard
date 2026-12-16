@@ -68,13 +68,13 @@ def pin_images(root: Path) -> dict[str, str]:
     )
     digests = (yaml.safe_load(resolved.stdout) or {}).get("images", {}).get("digests") or {}
     if not digests or not all(_DIGEST.fullmatch(d) for d in digests.values()):
-        raise SystemExit(f"[e2e] inguard images --resolve nao devolveu digests validos:\n{resolved.stdout}{resolved.stderr}")
+        raise SystemExit(f"[e2e] inguard images --resolve did not return valid digests:\n{resolved.stdout}{resolved.stderr}")
     with open(root / "inguard.yml", "a", encoding="utf-8") as fh:
         fh.write(resolved.stdout)
-    _git(root, "commit", "-qam", "fixa imagens por digest")
+    _git(root, "commit", "-qam", "pin images by digest")
     listed = subprocess.run([sys.executable, "-m", "inguard", "images"], cwd=root, capture_output=True, text=True)
     if listed.returncode != 0:
-        raise SystemExit(f"[e2e] inguard images ainda acusa imagem sem digest:\n{listed.stdout}")
+        raise SystemExit(f"[e2e] inguard images still reports an image without a digest:\n{listed.stdout}")
     return digests
 
 
@@ -90,23 +90,23 @@ def check(expected: dict, code: int, report: dict) -> list[str]:
     """Compara o relatorio com o esperado; devolve a lista de divergencias."""
     errors: list[str] = []
     found = report.get("findings") or []
-    blocking = {f"{f['rule']}:{f['obj']}" for f in found if f["level"] == "bloqueia" and not f["allowed"]}
-    warnings = {f"{f['rule']}:{f['obj']}" for f in found if f["level"] == "aviso" and f["source"] != "squawk"}
+    blocking = {f"{f['rule']}:{f['obj']}" for f in found if f["level"] == "blocking" and not f["allowed"]}
+    warnings = {f"{f['rule']}:{f['obj']}" for f in found if f["level"] == "warning" and f["source"] != "squawk"}
     squawk = [f for f in found if f["source"] == "squawk"]
     if code != 1:
-        errors.append(f"codigo de saida {code}; esperado 1 (achados bloqueantes)")
+        errors.append(f"exit code {code}; expected 1 (blocking findings)")
     for label, got, want in (
-        ("bloqueia", blocking, set(expected["blocking"])),
-        ("aviso", warnings, set(expected["warnings"])),
+        ("blocking", blocking, set(expected["blocking"])),
+        ("warning", warnings, set(expected["warnings"])),
     ):
         for item in sorted(want - got):
-            errors.append(f"falso negativo ({label}): {item}")
+            errors.append(f"false negative ({label}): {item}")
         for item in sorted(got - want):
-            errors.append(f"falso positivo ({label}): {item}")
+            errors.append(f"false positive ({label}): {item}")
     if expected.get("squawk") and not squawk:
-        errors.append("squawk nao produziu nenhum achado (esperado no Postgres)")
+        errors.append("squawk produced no findings (expected on Postgres)")
     if not expected.get("squawk") and squawk:
-        errors.append("squawk produziu achados num motor que nao e Postgres")
+        errors.append("squawk produced findings on an engine that is not Postgres")
     return errors
 
 
@@ -114,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--engine", required=True, choices=ENGINES)
     parser.add_argument("--tool", required=True, choices=sorted(LAYOUT))
-    parser.add_argument("--pinned", action="store_true", help="fixa todas as imagens por digest antes do lint")
+    parser.add_argument("--pinned", action="store_true", help="pin every image by digest before the lint")
     args = parser.parse_args(argv)
 
     expected = json.loads((HERE / args.engine / "expected.json").read_text(encoding="utf-8"))
@@ -134,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(log)  # log completo no CI, como antes
         markdown = (root / "lint.md").read_text(encoding="utf-8") if (root / "lint.md").exists() else ""
         if not (root / "lint.json").exists():
-            print(f"[e2e] inguard lint nao gerou relatorio (saida {proc.returncode})", file=sys.stderr)
+            print(f"[e2e] inguard lint produced no report (exit {proc.returncode})", file=sys.stderr)
             return 1
         report = json.loads((root / "lint.json").read_text(encoding="utf-8"))
 
@@ -144,15 +144,15 @@ def main(argv: list[str] | None = None) -> int:
             fh.write(f"## e2e {args.engine} / {args.tool}\n\n{markdown}\n\n")
     errors = check(expected, proc.returncode, report)
     if args.pinned:
-        errors += [f"imagem sem digest no lint: {line}" for line in unpinned_docker_commands(log)]
+        errors += [f"image without a digest in the lint: {line}" for line in unpinned_docker_commands(log)]
         if not any(line.startswith("$ docker run ") for line in log.splitlines()):
-            errors.append("nenhum docker run no log: nao da para conferir os digests")
+            errors.append("no docker run in the log: cannot check the digests")
     for line in errors:
         print(f"[e2e] {line}", file=sys.stderr)
     if errors:
         return 1
-    pins = f", {len(digests)} imagem(ns) por digest" if args.pinned else ""
-    print(f"[e2e] ok: {args.engine} / {args.tool} - {len(report['findings'])} achado(s) conferidos{pins}")
+    pins = f", {len(digests)} image(s) pinned by digest" if args.pinned else ""
+    print(f"[e2e] ok: {args.engine} / {args.tool} - {len(report['findings'])} finding(s) checked{pins}")
     return 0
 
 

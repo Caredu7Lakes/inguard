@@ -138,7 +138,7 @@ def test_resolve_falls_back_to_a_single_repo_digest():
 
 def test_resolve_refuses_ambiguous_repo_digests():
     r = PullRunner("", f'["postgres@{D1}", "postgres@{D2}"]')
-    with pytest.raises(ResolveError, match="digest unico"):
+    with pytest.raises(ResolveError, match="single digest"):
         resolve_digest(r, "postgres:15")
 
 
@@ -180,7 +180,7 @@ def _repo(tmp_path, images=""):
 
 def test_cli_images_lists_status_and_fails_only_when_required(tmp_path, capsys):
     assert main(["-q", "-c", _repo(tmp_path), "images"]) == EXIT_OK
-    assert "postgres:15  (sem digest)" in capsys.readouterr().out
+    assert "postgres:15  (no digest)" in capsys.readouterr().out
     path = _repo(tmp_path, "images:\n  require_digest: true\n")
     assert main(["-q", "-c", path, "images"]) == EXIT_FINDINGS
     path = _repo(tmp_path, f"images:\n  require_digest: true\n  digests:\n    'postgres:15': '{D1}'\n")
@@ -201,4 +201,4 @@ def test_cli_fails_before_any_container_when_a_required_digest_is_missing(tmp_pa
     monkeypatch.setattr("inguard.cli.EphemeralDatabase.start", boom)
     path = _repo(tmp_path, "images:\n  require_digest: true\n")
     assert main(["-q", "-c", path, "migrate"]) == EXIT_ERROR
-    assert "imagens sem digest: postgres:15" in capsys.readouterr().err
+    assert "images without a digest: postgres:15" in capsys.readouterr().err

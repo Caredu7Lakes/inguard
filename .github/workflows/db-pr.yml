@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       config:
-        description: Caminho do inguard.yml no repositorio chamador
+        description: Path to inguard.yml in the calling repository
         type: string
         default: inguard.yml
       python-version:
@@ -17,15 +17,15 @@ on:
         type: string
         default: Caredu7Lakes/inguard
       inguard-ref:
-        description: Tag ou SHA do inguard a instalar; use o mesmo ref do `uses:` (ex. v0.3.1)
+        description: inguard tag or SHA to install; use the same ref as `uses:` (e.g. v0.3.3)
         type: string
         required: true
       codeql-languages:
-        description: Linguagens para o CodeQL (ex. "python" ou "python,javascript"); vazio desliga
+        description: Languages for CodeQL (e.g. "python" or "python,javascript"); empty turns it off
         type: string
         default: ""
       run-review:
-        description: Executa a revisao por IA (precisa dos segredos INGUARD_LLM_*)
+        description: Run the AI review (needs the INGUARD_LLM_* secrets)
         type: boolean
         default: true
     secrets:
@@ -37,18 +37,18 @@ on:
         required: false
       INGUARD_LLM_AUTH:
         required: false
-      DBGUARD_LLM_BASE_URL:   # nome antigo, aceito ate a 0.4.0
+      DBGUARD_LLM_BASE_URL:   # old name, accepted until 0.4.0
         required: false
-      DBGUARD_LLM_API_KEY:   # nome antigo, aceito ate a 0.4.0
+      DBGUARD_LLM_API_KEY:   # old name, accepted until 0.4.0
         required: false
-      DBGUARD_LLM_MODEL:   # nome antigo, aceito ate a 0.4.0
+      DBGUARD_LLM_MODEL:   # old name, accepted until 0.4.0
         required: false
-      DBGUARD_LLM_AUTH:   # nome antigo, aceito ate a 0.4.0
+      DBGUARD_LLM_AUTH:   # old name, accepted until 0.4.0
         required: false
 
 jobs:
   lint:
-    name: Efeito das migracoes (banco efemero)
+    name: Migration effects (ephemeral database)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,14 +57,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ inputs.python-version }}
-      - name: Instala o inguard
+      - name: Install inguard
         run: pip install "git+https://github.com/${{ inputs.inguard-repo }}@${{ inputs.inguard-ref }}"
-      - name: Lint por efeito
+      - name: Effect-based lint
         run: inguard -c "${{ inputs.config }}" lint --base "origin/${{ github.base_ref || github.event.repository.default_branch }}" --report lint.md
-      - name: Resumo
+      - name: Summary
         if: always()
         run: test -f lint.md && cat lint.md >> "$GITHUB_STEP_SUMMARY" || true
-      - name: Guarda o relatorio para a revisao
+      - name: Keep the report for the review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -73,20 +73,20 @@ jobs:
           if-no-files-found: ignore
 
   verify:
-    name: Migracoes em banco efemero + testes
+    name: Migrations on an ephemeral database + tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ inputs.python-version }}
-      - name: Instala o inguard
+      - name: Install inguard
         run: pip install "git+https://github.com/${{ inputs.inguard-repo }}@${{ inputs.inguard-ref }}"
       - name: Verify
         run: inguard -c "${{ inputs.config }}" verify
 
   secrets-scan:
-    name: Varredura de segredos (gitleaks)
+    name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,7 +97,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   codeql:
-    name: CodeQL (SQL injection e afins)
+    name: CodeQL (SQL injection and similar)
     if: ${{ inputs.codeql-languages != '' }}
     runs-on: ubuntu-latest
     permissions:
@@ -112,7 +112,7 @@ jobs:
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
 
   review:
-    name: Revisao por IA (consultiva)
+    name: AI review (advisory)
     needs: lint
     if: ${{ always() && inputs.run-review && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
@@ -126,21 +126,21 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ inputs.python-version }}
-      - name: Instala o inguard
+      - name: Install inguard
         run: pip install "git+https://github.com/${{ inputs.inguard-repo }}@${{ inputs.inguard-ref }}"
-      - name: Relatorio do lint
+      - name: Lint report
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: inguard-lint
-      - name: Revisao
+      - name: Review
         env:   # DBGUARD_LLM_*: nomes antigos dos segredos, aceitos ate a 0.4.0
           INGUARD_LLM_BASE_URL: ${{ secrets.INGUARD_LLM_BASE_URL || secrets.DBGUARD_LLM_BASE_URL }}
           INGUARD_LLM_API_KEY: ${{ secrets.INGUARD_LLM_API_KEY || secrets.DBGUARD_LLM_API_KEY }}
           INGUARD_LLM_MODEL: ${{ secrets.INGUARD_LLM_MODEL || secrets.DBGUARD_LLM_MODEL }}
           INGUARD_LLM_AUTH: ${{ secrets.INGUARD_LLM_AUTH || secrets.DBGUARD_LLM_AUTH }}
         run: inguard -c "${{ inputs.config }}" review --base "origin/${{ github.base_ref }}" --lint-report lint.md --report review.md
-      - name: Comenta no PR
+      - name: Comment on the PR
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}

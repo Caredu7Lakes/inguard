@@ -1,10 +1,10 @@
 {
   "blocking": [
     "alter-type:public.cliente.idade",
-    "delete-sem-where:pedido",
+    "delete-without-where:pedido",
     "drop-column:public.cliente.legado",
     "rename-column:public.cliente.nome"
   ],
-  "warnings": ["alter-type-ampliacao:public.cliente.email"],
+  "warnings": ["alter-type-widening:public.cliente.email"],
   "squawk": true
 }

@@ -6,7 +6,7 @@ OpenAI v1, servidores locais). Configuracao por variaveis de ambiente:
   INGUARD_LLM_API_KEY
   INGUARD_LLM_MODEL
   INGUARD_LLM_AUTH      bearer (padrao) ou api-key (Azure com chave)
-Os nomes antigos DBGUARD_LLM_* ainda valem ate a 0.4.0 (com aviso).
+The old DBGUARD_LLM_* names still work until 0.4.0 (with a warning).
 """
 
 from __future__ import annotations
@@ -18,15 +18,15 @@ from collections.abc import Callable
 
 from inguard.compat import getenv
 
-SYSTEM_PROMPT = """Voce revisa migracoes de banco de dados num pull request.
-Avalie somente o diff recebido e responda em {language}, em Markdown curto, com:
-1. Risco de perda de dados (DROP, TRUNCATE, mudanca de tipo, DELETE).
-2. Risco operacional: locks longos, reescrita de tabela grande, indice criado sem
-   modo online/concorrente, coluna NOT NULL sem DEFAULT em tabela com dados.
-3. Compatibilidade com a versao da aplicacao em execucao (expand/contract).
-4. Lacunas: FK sem indice, falta de rollback/down, segredo ou GRANT amplo.
-Cite arquivo e trecho. Se nao houver problema, diga isso em uma linha.
-Nao invente o que nao esta no diff."""
+SYSTEM_PROMPT = """You review database migrations in a pull request.
+Assess only the diff you receive and answer in {language}, in short Markdown, covering:
+1. Data loss risk (DROP, TRUNCATE, type changes, DELETE).
+2. Operational risk: long locks, rewriting a large table, an index created without
+   online/concurrent mode, a NOT NULL column without DEFAULT on a table with data.
+3. Compatibility with the running version of the application (expand/contract).
+4. Gaps: FK without an index, missing rollback/down, secrets or broad GRANTs.
+Cite the file and the excerpt. If there is no problem, say so in one line.
+Do not invent anything that is not in the diff."""
 
 PostFn = Callable[[str, dict[str, str], bytes], dict]
 
@@ -58,11 +58,11 @@ def review_diff(
 ) -> str:
     settings = llm_settings(environ)
     if settings is None:
-        return "### inguard review\nRevisao por IA desativada (defina INGUARD_LLM_BASE_URL, _API_KEY e _MODEL)."
+        return "### inguard review\nAI review disabled (set INGUARD_LLM_BASE_URL, _API_KEY and _MODEL)."
     if not diff.strip():
-        return "### inguard review\nNenhuma migracao alterada neste PR."
+        return "### inguard review\nNo migrations changed in this PR."
     truncated = diff[:max_chars]
-    note = "\n\n[diff truncado]" if len(diff) > max_chars else ""
+    note = "\n\n[diff truncated]" if len(diff) > max_chars else ""
     headers = {"Content-Type": "application/json"}
     if settings["auth"] == "api-key":
         headers["api-key"] = settings["key"]
@@ -74,7 +74,7 @@ def review_diff(
             {"role": "system", "content": SYSTEM_PROMPT.format(language=language)},
             {
                 "role": "user",
-                "content": f"Achados do lint deterministico:\n{lint_markdown}\n\nDiff:\n{truncated}{note}",
+                "content": f"Deterministic lint findings:\n{lint_markdown}\n\nDiff:\n{truncated}{note}",
             },
         ],
     }
@@ -82,5 +82,5 @@ def review_diff(
     try:
         content = data["choices"][0]["message"]["content"].strip()
     except (KeyError, IndexError, TypeError, AttributeError):
-        raise RuntimeError(f"resposta inesperada do endpoint de IA: {str(data)[:300]}") from None
+        raise RuntimeError(f"unexpected response from the AI endpoint: {str(data)[:300]}") from None
     return f"### inguard review (IA, consultiva)\n{content}"
