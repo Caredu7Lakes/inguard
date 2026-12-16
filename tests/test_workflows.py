@@ -276,3 +276,20 @@ def test_e2e_check_reads_the_levels_and_sources_the_package_writes():
     ))
     expected = {"blocking": ["drop-column:t.a"], "warnings": ["set-not-null:t.b"], "squawk": True}
     assert _e2e().check(expected, 1, report) == []
+
+
+def test_release_publishes_only_version_tags_through_trusted_publishing():
+    # PyPI confia exatamente em release.yml + environment pypi (publisher configurado no PyPI)
+    path = ROOT / ".github" / "workflows" / "release.yml"
+    wf, text = load(path), path.read_text(encoding="utf-8")
+    assert triggers(wf) == {"push": {"tags": ["v*"]}}
+    assert wf["permissions"] == {"contents": "read"}
+    build, publish = wf["jobs"]["build"], wf["jobs"]["publish"]
+    assert "permissions" not in build  # o job que roda codigo do projeto nunca recebe o token OIDC
+    assert publish["needs"] == "build" and publish["environment"]["name"] == "pypi"
+    assert publish["permissions"] == {"id-token": "write"}
+    assert any("pypa/gh-action-pypi-publish@" in s.get("uses", "") for s in publish["steps"])
+    assert "secrets." not in text and "password" not in text  # nenhum token guardado
+    runs = "\n".join(s.get("run", "") for s in build["steps"])
+    assert 'GITHUB_REF_NAME' in runs and "pytest" in runs and "twine check --strict" in runs
+    assert runs.index("pytest") < runs.index("python -m build")

@@ -1,6 +1,6 @@
 # inguard
 
-English | [Portugues](README.pt-BR.md)
+English | [Portugues](https://github.com/Caredu7Lakes/inguard/blob/main/README.pt-BR.md)
 
 A database pipeline for any project. It applies your migrations to a throwaway database,
 runs your tests, measures the real effect of a pull request's migrations (and blocks what
@@ -13,6 +13,15 @@ AI model for an advisory review on the pull request.
   `dacpac` (sqlpackage). Any other tool plugs in through `custom_tools`, with no code.
 - **Only local prerequisite:** Docker. Databases, clients (`psql`, `mysqldump`, `sqlcmd`)
   and containerized tools come from the official images.
+
+## Install
+
+```
+pipx install inguard
+```
+
+(or `pip install inguard`). Requires Python 3.11+ and Docker. Releases are published from
+GitHub Actions with PyPI Trusted Publishing and carry PEP 740 attestations.
 
 ## Commands
 
